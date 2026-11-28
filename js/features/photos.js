@@ -31,6 +31,13 @@ export function createPhotos(ctx) {
   }
 
   // ---------- Tablolar ----------
+  /** Fotoğraf açılamaz ya da kaydedilemezse sessiz kalmasın. */
+  function photoError(e) {
+    if (e?.message === 'heic') return t('Bu fotoğraf HEIC biçiminde, açılamadı. Kamera ayarlarından JPEG seç ya da başka bir fotoğraf dene.');
+    if (e?.message === 'decode') return t('Bu fotoğraf açılamadı. Başka bir fotoğraf dene.');
+    return t('Fotoğraf kaydedilemedi, internetini kontrol edip tekrar dene.');
+  }
+
   function openFrame(id) {
     const f = FRAMES.find((x) => x.id === id);
     const cur = frames[id];
@@ -41,8 +48,12 @@ export function createPhotos(ctx) {
       h('button', { class: 'primary', html: `${icon('upload')} Fotoğraf koy`, onclick: async () => {
         const file = await pickImage();
         if (!file) return;
-        const img = await storeImage(await compressImage(file, 720));
-        await set(live.ref(`frames/${id}`), { img, by: uid, at: serverTimestamp() });
+        toast(t('Fotoğraf hazırlanıyor…'));
+        let img;
+        try {
+          img = await storeImage(await compressImage(file, 720));
+          await set(live.ref(`frames/${id}`), { img, by: uid, at: serverTimestamp() });
+        } catch (e) { console.warn('tablo', e); return toast(photoError(e)); }
         if (confirm(t('Albüme de eklensin mi?'))) addToAlbum(img, t(f.scene));
         closeSheet(); toast('Tabloya asıldı');
       } }),
@@ -51,8 +62,11 @@ export function createPhotos(ctx) {
         const files = (await pickImages()).slice(0, 6);
         if (files.length < 2) return toast(t('Kolaj için en az 2 fotoğraf seç (en çok 6).'));
         toast(t('Kolaj hazırlanıyor…'));
-        const img = await collage(files, f.w / f.h);
-        await set(live.ref(`frames/${id}`), { img, by: uid, at: serverTimestamp(), parts: files.length });
+        let img;
+        try {
+          img = await collage(files, f.w / f.h);
+          await set(live.ref(`frames/${id}`), { img, by: uid, at: serverTimestamp(), parts: files.length });
+        } catch (e) { console.warn('kolaj', e); return toast(photoError(e)); }
         if (confirm(t('Albüme de eklensin mi?'))) addToAlbum(img, t('Kolaj'));
         closeSheet(); toast('Tabloya asıldı');
       } }),

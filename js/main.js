@@ -727,7 +727,7 @@ async function enterWorld(rid, fresh = false) {
   if (spotifyReturn) {
     if (spotifyReturn.error) toast(spotifyReturn.error, 6000);
     else { toast(t('Spotify bağlandı')); }
-    if (sessionStorage.getItem('lr.sp.back')) { sessionStorage.removeItem('lr.sp.back'); setTimeout(() => spotify.open(), 500); }
+    if (localStorage.getItem('lr.sp.back')) { localStorage.removeItem('lr.sp.back'); setTimeout(() => spotify.open(), 500); }
   }
 
   // ---------- Karakter düzenleyici ----------

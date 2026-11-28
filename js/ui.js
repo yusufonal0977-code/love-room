@@ -267,7 +267,12 @@ export function pickImages() {
 }
 /** Görseli küçültüp JPEG dataURL yapar (veritabanında az yer kaplasın). */
 export async function compressImage(src, max = 360, q = 0.78) {
-  const img = await loadImg(src instanceof Blob ? URL.createObjectURL(src) : src);
+  let img;
+  if (src instanceof Blob) {
+    // Önce tarayıcının kendi çözücüsü (büyük kamera fotoğraflarında daha az bellek); olmazsa <img> ile dene
+    try { img = await createImageBitmap(src, { imageOrientation: 'from-image' }); } catch { img = null; }
+    if (!img) { const u = URL.createObjectURL(src); try { img = await loadImg(u); } catch { throw new Error(/hei[cf]/i.test(src.type + src.name) ? 'heic' : 'decode'); } }
+  } else img = await loadImg(src);
   const s = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
   const c = h('canvas', { width: Math.round((img.naturalWidth || img.width) * s), height: Math.round((img.naturalHeight || img.height) * s) });
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);

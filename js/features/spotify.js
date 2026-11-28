@@ -22,22 +22,34 @@ const randStr = (n) => b64url(crypto.getRandomValues(new Uint8Array(n))).slice(0
 let tok = JSON.parse(localStorage.getItem(KEY) || 'null');
 const saveTok = (t) => { tok = t; t ? localStorage.setItem(KEY, JSON.stringify(t)) : localStorage.removeItem(KEY); };
 
+// Android uygulaması: Spotify girişi uygulamanın içinde yarıda kalıyordu (doğrulama / Google ile giriş sayfaları tarayıcıya
+// atılınca giriş orada bitiyor, kod uygulamaya dönmüyordu). Artık giriş baştan telefonun tarayıcısında yapılır
+// (app-login-spotify.html), dönüşteki kod intent:// ile uygulamaya geri verilir. "app" ile başlayan state bunu işaretler.
+const inApp = () => !!window.LoveRoomApp;
+
 export async function spotifyLogin() {
-  const verifier = randStr(64), st = randStr(16);
+  const verifier = randStr(64), st = (inApp() ? 'app' : '') + randStr(16);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   localStorage.setItem('lr.sp.v', verifier);
   localStorage.setItem('lr.sp.s', st);
-  sessionStorage.setItem('lr.sp.back', '1');
-  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+  localStorage.setItem('lr.sp.back', '1');
+  const url = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
     client_id: SPOTIFY_CLIENT_ID, response_type: 'code', redirect_uri: APP_URL, code_challenge_method: 'S256', code_challenge: challenge, scope: SCOPES, state: st,
   });
+  location.href = inApp() ? APP_URL + 'app-login-spotify.html?u=' + encodeURIComponent(url) : url;
 }
 
 /** Spotify girişinden dönüşte (?code=…) jetonu alır. Açılışta, yönlendirmeden önce çağrılır. */
 export async function handleSpotifyRedirect() {
   const p = new URLSearchParams(location.search);
   if (!p.has('code') && !p.has('error')) return null;
+  // Uygulamadan başlatılan giriş telefonun tarayıcısında bitti: kodu uygulamaya geri gönderen sayfaya geç
+  if (!inApp() && /^app[A-Za-z0-9_-]+$/.test(p.get('state') || '') && p.get('state') !== localStorage.getItem('lr.sp.s')) {
+    location.replace(APP_URL + 'app-login-spotify.html' + location.search);
+    return new Promise(() => {});
+  }
   if (p.get('state') !== localStorage.getItem('lr.sp.s')) return null;
+  localStorage.removeItem('lr.sp.s');
   history.replaceState(null, '', location.pathname);
   if (p.get('error')) return { error: p.get('error') === 'access_denied' ? 'Spotify bağlantısı iptal edildi.' : 'Spotify girişi tamamlanamadı.' };
   try {
