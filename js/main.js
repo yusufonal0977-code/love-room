@@ -407,6 +407,7 @@ async function enterWorld(rid, fresh = false) {
 
   tv = createTV(ctx);
   const spotify = createSpotify(ctx);
+  ctx.spotify = spotify;
   const photos = createPhotos(ctx);
   ctx.photos = photos;
   // Pikabın YouTube listesi: ikinizde aynı şarkının aynı saniyesi; ses ayarı herkesin kendinde
@@ -537,7 +538,7 @@ async function enterWorld(rid, fresh = false) {
   const setIcon = (id, name) => { const b = $(id); if (b.dataset.icon === name) return; const swap = !!b.dataset.icon; b.dataset.icon = name; b.innerHTML = icon(name); if (swap) { b.classList.remove('iconswap'); void b.offsetWidth; b.classList.add('iconswap'); } };
   function setBtn(id, on) { $(id).classList.toggle('off', !on); $(id).classList.toggle('on', on); }
   setIcon('micBtn', call.micOn ? 'mic' : 'micOff'); setBtn('micBtn', call.micOn);
-  setIcon('camBtn', 'camOff'); setIcon('screenBtn', 'screen'); setIcon('heartBtn', 'heart'); setIcon('hugBtn', 'hug'); setIcon('kissBtn', 'kiss'); setIcon('hubBtn', 'grid'); setIcon('menuBtn', 'menu');
+  setIcon('camBtn', 'camOff'); setIcon('screenBtn', 'screen'); setIcon('heartBtn', 'heart'); setIcon('hugBtn', 'hug'); setIcon('kissBtn', 'kiss'); setIcon('hubBtn', 'grid'); setIcon('shareBtn', 'share'); setIcon('menuBtn', 'menu');
   // Menü karoları: simge + tek kelime
   const tile = (id, name) => { const e = $(id).querySelector('.mico'); if (e) e.innerHTML = icon(name); };
   [['editBtn', 'user'], ['zoomBtn', 'eye'], ['fullBtn', 'full'], ['appBtn', 'phone'], ['widgetBtn', 'widget'], ['orientBtn', 'rotate'], ['tourBtn', 'help'],
@@ -576,6 +577,7 @@ async function enterWorld(rid, fresh = false) {
   $('hugBtn').onclick = () => touch('hug');
   $('kissBtn').onclick = () => touch('kiss');
   $('hubBtn').onclick = openHub;
+  $('shareBtn').onclick = () => share.open(); // hikâye / kare paylaşım şablonları
   $('menuBtn').onclick = () => {
     $('inviteLink').textContent = `${APP_URL}?davet=${room.data?.info?.invite}`;
     $('menuInvite').hidden = !!partnerUid();
@@ -697,7 +699,6 @@ async function enterWorld(rid, fresh = false) {
       tile('badge', 'Rozetler', 'Başarılar', () => care.openBadges()),
       tile('paint', 'Evi düzenle', 'Eşya, boya, taşı', () => decor.open('shop')),
       tile('eye', 'Evimizi göster', 'Linkle arkadaşlarına', () => showcase.open()),
-      tile('share', 'Paylaş', 'Hikâye ve kare şablonlar', () => share.open()),
       pip.supported ? tile('pip', 'Küçük pencere', 'Başka işle uğraşırken', () => pip.toggle()) : null,
       tile('full', 'Tam ekran', 'Bu cihazda', fullscreen),
     ));

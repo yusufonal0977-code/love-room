@@ -1,13 +1,19 @@
 // Paylaşım kartları: evde yaptıklarınızı hazır şablonlarla görsele çevirip Instagram/TikTok/WhatsApp'ta paylaşın.
-// Hikâye (1080×1920) ya da kare (1080×1080); üç şablon; altta getloveroom.com ve #GetLoveRoom.
+// Hikâye (1080×1920) ya da kare (1080×1080); sekiz şablon (POV, Şimdi çalıyor, Polaroid, Y2K, Retro oyun...);
+// oda kartında pikapta çalan şarkı; partneri olmayan için "Sevgili başvuru formu". Altta getloveroom.com ve #GetLoveRoom.
 import { h, icon, openSheet, toast, loadImg, saveImage } from '../ui.js';
 import { t } from '../i18n.js';
 import { petSprites, drawPetAcc } from '../art.js';
 import { APP_URL } from '../config.js';
-import { SCENES } from '../scenes.js';
+import { SCENES, DECOR } from '../scenes.js';
 
 const TEMPLATES = {
   night: { name: 'Gece', bg: ['#0d0b1a', '#2a1f4d'], ink: '#fff6d8', accent: '#fcdf4b', soft: 'rgba(255,246,216,.6)', deco: 'stars' },
+  pov: { name: 'POV', style: 'pov', bg: ['#101014', '#26202e'], ink: '#ffffff', accent: '#ff3d71', soft: 'rgba(255,255,255,.65)', deco: 'none' },
+  player: { name: 'Şimdi çalıyor', style: 'player', bg: ['#1d2b24', '#0b0f0d'], ink: '#f2fff6', accent: '#3ee07a', soft: 'rgba(242,255,246,.62)', deco: 'none' },
+  polaroid: { name: 'Polaroid', style: 'polaroid', bg: ['#f3ece0', '#e6dccb'], ink: '#2b2118', accent: '#e0473f', soft: 'rgba(43,33,24,.6)', deco: 'paper' },
+  y2k: { name: 'Y2K', style: 'y2k', bg: ['#ff9be7', '#7ad7ff'], ink: '#1b0b3a', accent: '#ffffff', soft: 'rgba(27,11,58,.7)', deco: 'sparkle' },
+  gameboy: { name: 'Retro oyun', style: 'gameboy', bg: ['#9bbc0f', '#8bac0f'], ink: '#0f380f', accent: '#306230', soft: 'rgba(15,56,15,.75)', deco: 'grid' },
   pastel: { name: 'Pastel', bg: ['#ffd6e5', '#fff1c9'], ink: '#3a2418', accent: '#ff4f7b', soft: 'rgba(58,36,24,.6)', deco: 'hearts' },
   sunset: { name: 'Gün batımı', bg: ['#ff8a4c', '#5b3a8a'], ink: '#fff6e6', accent: '#ffe08a', soft: 'rgba(255,246,230,.75)', deco: 'sun' },
 };
@@ -19,7 +25,16 @@ export function createShare(ctx) {
   let kind = 'room', tpl = 'night', fmt = 'story', framesOn = true;
   // Admin odası ve meyhane çift evi değil: orada kartta "ben & partnerim" yerine odadaki adminler yazar
 
+  const single = () => !ctx.partnerUid?.();
+  /** Pikapta şu an çalan: Spotify ya da YouTube listesi. */
+  const nowPlaying = () => {
+    const sp = ctx.spotify?.now;
+    if (sp?.title) return sp;
+    const yt = DECOR.ytMusic && ctx.homeRadio?.title;
+    return yt ? { title: yt, artist: 'YouTube' } : null;
+  };
   const names = () => {
+    if (single()) return ctx.myName();
     const meMoon = ctx.mySide() === 'moon';
     const a = `${meMoon ? ctx.partnerName() : ctx.myName()}`, b = `${meMoon ? ctx.myName() : ctx.partnerName()}`;
     return `${a}  &  ${b}`;
@@ -28,15 +43,30 @@ export function createShare(ctx) {
   /** Her paylaşım türü: başlık, alt yazı, ana görsel çizimi ve hazır açıklama. */
   const KINDS = {
     room: { label: 'Evimiz', async make() {
-      const src = roomShot();
-      return { title: t('Bizim küçük evimiz'), sub: names(), image: src, caption: t('Kilometreler arada, aynı odadayız') };
+      const src = roomShot(), music = nowPlaying();
+      const tail = music ? ' · ' + t('Pikapta: {song}', { song: music.title }) : '';
+      if (single()) return { title: t('Evim hazır, bir anahtar fazlası var'), sub: names(), image: src, music, stamp: t('BEKAR'),
+        pov: t('POV: bekarsın ama evin çoktan hazır'), caption: t('Evim hazır, yalnızca bir kişilik yer var') + tail };
+      return { title: t('Bizim küçük evimiz'), sub: names(), image: src, music, pov: t('POV: aramızda kilometreler var ama aynı odadayız'), caption: t('Kilometreler arada, aynı odadayız') + tail };
     } },
-    days: { label: 'Gün sayacı', async make() {
+    single: { label: 'Sevgili başvurusu', onlySingle: true, async make() {
+      const music = nowPlaying(), pet = ctx.care?.petNow?.();
+      return { title: t('Sevgili başvuru formu'), sub: names(), music, pov: t('POV: bekarsın ama evin çoktan hazır'),
+        form: [
+          [true, t('Kendi evim var (piksel ama sıcak)')],
+          [true, music ? t('Pikabımda çalıyor: {song}', { song: music.title }) : t('Pikap hazır, şarkıyı sen seç')],
+          [!!pet?.name, pet?.name ? t('{name} ile tanışmaya hazır ol', { name: pet.name }) : t('Evcil dost: birlikte seçeriz')],
+          [true, t('Uzak mesafe sorun değil')],
+          [false, t('Sevgilim var')],
+        ],
+        caption: t('Başvurular açık. Evim hazır, bir anahtar fazlası var') + (music ? ' · ' + t('Pikapta: {song}', { song: music.title }) : '') };
+    } },
+    days: { label: 'Gün sayacı', couple: true, async make() {
       const s = ctx.life.since();
       if (!s) return { error: t('Önce İlişki saatinden sevgili olduğunuz günü girin.') };
-      return { title: t('Birlikte'), big: String(s.total), sub: t('gündür sevgiliyiz'), sub2: names(), caption: t('Birlikte {n}. günümüz', { n: s.total }) };
+      return { title: t('Birlikte'), big: String(s.total), sub: t('gündür sevgiliyiz'), sub2: names(), pov: t('POV: {n} gündür uzaktan sevgiliyiz', { n: s.total }), caption: t('Birlikte {n}. günümüz', { n: s.total }) };
     } },
-    jar: { label: 'Kavanoz cevabı', async make() {
+    jar: { label: 'Kavanoz cevabı', couple: true, async make() {
       const j = ctx.life.jarNow();
       if (!j) return { error: t('Önce ikiniz de kavanozdaki bir soruyu cevaplayın.') };
       return { title: t('Soru kavanozu'), quote: t(j.q), answers: [[ctx.myName(), j.mine], [ctx.partnerName(), j.theirs]], caption: t('Birbirimize sorduk') };
@@ -99,14 +129,32 @@ export function createShare(ctx) {
     lines.forEach((l, i) => g.fillText(l, x, y + i * lh));
     return lines.length * lh;
   }
+  function lines(g, text, maxW, maxLines = 6) {
+    const words = String(text).split(/\s+/);
+    let line = '', out = [];
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (g.measureText(test).width > maxW && line) { out.push(line); line = w; } else line = test;
+    }
+    if (line) out.push(line);
+    return out.slice(0, maxLines);
+  }
+  function rrect(g, x, y, w, hh, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, hh, r); else g.rect(x, y, w, hh); }
+  function sparkle(g, x, y, r) { // Y2K dört köşeli yıldız
+    g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
+  }
   function deco(g, T, W, H) {
+    if (T.deco === 'none') return;
     g.save();
+    if (T.deco === 'grid') { g.fillStyle = T.accent; g.globalAlpha = 0.18; for (let y = 0; y < H; y += 24) for (let x = (y / 24) % 2 ? 12 : 0; x < W; x += 24) g.fillRect(x, y, 6, 6); g.restore(); return; }
+    if (T.deco === 'paper') { g.fillStyle = '#000'; for (let i = 0; i < 900; i++) { g.globalAlpha = 0.025 + (i % 3) * 0.01; g.fillRect((i * 137) % W, (i * 251) % H, 3, 3); } g.restore(); return; }
     for (let i = 0; i < 70; i++) {
       const x = (i * 197) % W, y = (i * 331) % H, s = 3 + (i % 4) * 2;
       g.globalAlpha = 0.18 + (i % 5) * 0.06;
       g.fillStyle = T.accent;
       if (T.deco === 'stars') { g.fillRect(x, y, s, s); }
       else if (T.deco === 'hearts') { g.fillRect(x, y, s, s); g.fillRect(x + s + 2, y, s, s); g.fillRect(x - 1, y + s, s * 2 + 4, s); g.fillRect(x + s / 2, y + s * 2, s + 2, s); }
+      else if (T.deco === 'sparkle') { if (i % 2) { g.globalAlpha = 0.55 + (i % 3) * 0.15; sparkle(g, x, y, 10 + (i % 4) * 7); } }
       else { g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.fill(); }
     }
     g.restore();
@@ -115,9 +163,48 @@ export function createShare(ctx) {
     const svg = icon(name).replace('currentColor', color).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" ');
     return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
   }
+  /** Pikap rozeti: plak + "Pikapta çalıyor" + şarkı. "Şimdi çalıyor" şablonunda müzik çalar görünümü. */
+  function drawMusic(g, T, m, W, y, story, player) {
+    const x = 90, w = W - 180;
+    if (player) {
+      g.textAlign = 'left'; g.fillStyle = T.ink; g.font = `700 ${story ? 50 : 40}px ${FONT}`;
+      g.fillText(lines(g, m ? m.title : t('İkimizin şarkısı'), w, 1)[0], x, y + 40);
+      g.fillStyle = T.soft; g.font = `600 ${story ? 34 : 28}px ${FONT}`;
+      g.fillText(m?.artist || t('Pikapta çalıyor'), x, y + (story ? 88 : 76));
+      const by = y + (story ? 128 : 108);
+      g.fillStyle = 'rgba(255,255,255,.18)'; rrect(g, x, by, w, 10, 5); g.fill();
+      g.fillStyle = T.accent; rrect(g, x, by, w * 0.42, 10, 5); g.fill();
+      g.beginPath(); g.arc(x + w * 0.42, by + 5, 14, 0, Math.PI * 2); g.fill();
+      g.fillStyle = T.soft; g.font = `600 26px ${FONT}`;
+      g.fillText('1:24', x, by + 48); g.textAlign = 'right'; g.fillText('3:21', x + w, by + 48);
+      const cy = by + (story ? 120 : 100), cx = W / 2;
+      g.fillStyle = T.ink;
+      for (const d of [-1, 1]) { // önceki / sonraki
+        const ax = cx + d * 170;
+        g.beginPath(); g.moveTo(ax - d * 22, cy - 22); g.lineTo(ax + d * 12, cy); g.lineTo(ax - d * 22, cy + 22); g.fill();
+        g.fillRect(ax + d * 14 - 4, cy - 22, 8, 44);
+      }
+      g.beginPath(); g.arc(cx, cy, 52, 0, Math.PI * 2); g.fill();
+      g.fillStyle = T.bg[1]; g.fillRect(cx - 18, cy - 22, 12, 44); g.fillRect(cx + 6, cy - 22, 12, 44);
+      g.textAlign = 'center';
+      return;
+    }
+    if (!m) return;
+    const hh = story ? 104 : 88;
+    g.save(); g.fillStyle = 'rgba(0,0,0,.28)'; rrect(g, x, y, w, hh, hh / 2); g.fill(); g.restore();
+    const vx = x + hh / 2, vy = y + hh / 2, r = hh / 2 - 12; // plak
+    g.fillStyle = '#141014'; g.beginPath(); g.arc(vx, vy, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(vx, vy, r * 0.7, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = T.accent; g.beginPath(); g.arc(vx, vy, r * 0.32, 0, Math.PI * 2); g.fill();
+    g.textAlign = 'left'; const tx = x + hh + 8, tw = w - hh - 36;
+    g.fillStyle = T.accent; g.font = `600 ${story ? 28 : 24}px ${FONT}`; g.fillText(t('Pikapta çalıyor'), tx, y + hh * 0.42);
+    g.fillStyle = '#fff6e6'; g.font = `700 ${story ? 38 : 32}px ${FONT}`;
+    g.fillText(lines(g, m.title + (m.artist && m.artist !== 'YouTube' ? ' · ' + m.artist : ''), tw, 1)[0], tx, y + hh * 0.8);
+    g.textAlign = 'center';
+  }
 
   async function render(data) {
-    const T = TEMPLATES[tpl], [W, H] = FORMATS[fmt];
+    const T = TEMPLATES[tpl], [W, H] = FORMATS[fmt], st = T.style || '';
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d');
@@ -127,34 +214,78 @@ export function createShare(ctx) {
     deco(g, T, W, H);
     await document.fonts?.ready;
     const story = fmt === 'story';
+    if (st === 'gameboy') { g.fillStyle = T.ink; g.fillRect(24, 24, W - 48, 12); g.fillRect(24, H - 36, W - 48, 12); g.fillRect(24, 24, 12, H - 48); g.fillRect(W - 36, 24, 12, H - 48); }
     g.textAlign = 'center'; g.fillStyle = T.soft;
     g.font = `600 ${story ? 40 : 34}px ${FONT}`;
-    g.fillText('Get Love Room', W / 2, story ? 130 : 80);
-    g.fillStyle = T.ink;
-    g.font = `700 ${story ? 84 : 66}px ${FONT}`;
+    g.fillText(st === 'gameboy' ? 'GET LOVE ROOM · 1P & 2P' : 'Get Love Room', W / 2, story ? 130 : 80);
     let y = story ? 260 : 165;
-    y += wrap(g, data.title, W / 2, y, W - 160, story ? 96 : 76, 2);
-    const box = { x: 90, y: y + 10, w: W - 180, h: (story ? H - 330 : H - 150) - (y + 10) - (data.sub || data.sub2 ? 130 : 20) };
+    const title = st === 'pov' ? (data.pov || 'POV: ' + data.title) : data.title;
+    g.font = `700 ${st === 'pov' ? (story ? 66 : 54) : (story ? 84 : 66)}px ${FONT}`;
+    const tl = lines(g, title, W - 200, st === 'pov' ? 3 : 2), lh = st === 'pov' ? (story ? 92 : 74) : (story ? 96 : 76);
+    tl.forEach((l, i) => {
+      const ly = y + i * lh;
+      if (st === 'pov') { const w = g.measureText(l).width + 44; g.fillStyle = '#ffffff'; rrect(g, (W - w) / 2, ly - lh * 0.72, w, lh * 0.94, 14); g.fill(); g.fillStyle = '#111111'; }
+      else if (st === 'y2k') { g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#ffffff'; g.strokeText(l, W / 2, ly); g.fillStyle = T.ink; }
+      else g.fillStyle = T.ink;
+      g.fillText(l, W / 2, ly);
+    });
+    y += tl.length * lh;
+    const musicH = st === 'player' ? (story ? 330 : 270) : (data.music ? (story ? 134 : 112) : 0);
+    const box = { x: 90, y: y + 10, w: W - 180, h: (story ? H - 330 : H - 150) - (y + 10) - (data.sub || data.sub2 ? 130 : 20) - musicH };
 
     if (data.image) {
       const img = data.image, iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
-      const s = Math.min(box.w / iw, box.h / ih);
-      const dw = iw * s, dh = ih * s, dx = (W - dw) / 2, dy = box.y + (box.h - dh) / 2;
+      const pol = st === 'polaroid' && !data.transparent;
+      const s = Math.min((box.w - (pol ? 70 : 0)) / iw, (box.h - (pol ? 150 : 0)) / ih);
+      const dw = iw * s, dh = ih * s, dx = (W - dw) / 2, dy = box.y + (box.h - dh) / 2 - (pol ? 40 : 0);
       g.save();
+      if (pol) { g.translate(W / 2, dy + dh / 2); g.rotate(-0.035); g.translate(-W / 2, -(dy + dh / 2)); }
       g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 40;
-      if (data.framed) { g.fillStyle = '#fffaf0'; g.fillRect(dx - 24, dy - 24, dw + 48, dh + 48); }
+      if (pol) { g.fillStyle = '#fffdf8'; g.fillRect(dx - 30, dy - 30, dw + 60, dh + 150); }
+      else if (data.framed) { g.fillStyle = '#fffaf0'; g.fillRect(dx - 24, dy - 24, dw + 48, dh + 48); }
       g.imageSmoothingEnabled = !data.pixel;
-      g.fillStyle = '#000';
-      if (!data.framed && !data.transparent) g.fillRect(dx - 8, dy - 8, dw + 16, dh + 16);
+      g.fillStyle = st === 'gameboy' ? T.ink : '#000';
+      if (st === 'gameboy' && !data.transparent) g.fillRect(dx - 18, dy - 18, dw + 36, dh + 36);
+      else if (!data.framed && !data.transparent && !pol) g.fillRect(dx - 8, dy - 8, dw + 16, dh + 16);
       g.shadowBlur = 0;
       g.drawImage(img, dx, dy, dw, dh);
+      if (pol) {
+        g.fillStyle = T.soft; g.font = `600 ${story ? 44 : 36}px ${FONT}`;
+        g.fillText(data.sub2 || data.sub || '', W / 2, dy + dh + 90);
+        g.fillStyle = 'rgba(255,230,160,.75)'; // bant
+        g.save(); g.translate(dx + 30, dy - 26); g.rotate(-0.5); g.fillRect(-70, -18, 140, 40); g.restore();
+        g.save(); g.translate(dx + dw - 30, dy - 26); g.rotate(0.5); g.fillRect(-70, -18, 140, 40); g.restore();
+      }
       g.restore();
+      if (data.stamp) { // BEKAR damgası
+        g.save(); g.translate(dx + dw - 90, dy + 60); g.rotate(0.22);
+        g.font = `700 ${story ? 64 : 52}px ${FONT}`; const sw = g.measureText(data.stamp).width + 50;
+        rrect(g, -sw / 2, -50, sw, 84, 12); g.fillStyle = 'rgba(255,255,255,.85)'; g.fill();
+        g.strokeStyle = '#ff3d71'; g.lineWidth = 8; g.stroke();
+        g.fillStyle = '#ff3d71'; g.fillText(data.stamp, 0, 14); g.restore();
+      }
+    } else if (data.form) {
+      const fx = 120, fw = W - 240, rh = story ? 124 : 92, bs = story ? 56 : 46;
+      let fy = box.y + Math.max(40, (box.h - data.form.length * rh) / 2);
+      const dark = ['pov', 'player'].includes(st) || T.ink === '#fff6d8' || T.ink === '#fff6e6';
+      g.save(); g.fillStyle = dark ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.55)';
+      rrect(g, fx - 40, fy - 40, fw + 80, data.form.length * rh + 40, 28); g.fill(); g.restore();
+      g.textAlign = 'left';
+      for (const [on, text] of data.form) {
+        g.strokeStyle = T.ink; g.lineWidth = 6; g.strokeRect(fx, fy, bs, bs);
+        if (on) { g.strokeStyle = '#ff3d71'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(fx + 8, fy + bs * 0.5); g.lineTo(fx + bs * 0.4, fy + bs - 8); g.lineTo(fx + bs + 10, fy - 12); g.stroke(); }
+        g.fillStyle = T.ink; g.font = `600 ${story ? 40 : 32}px ${FONT}`;
+        lines(g, text, fw - bs - 30, 2).forEach((l, i) => g.fillText(l, fx + bs + 28, fy + bs * 0.72 + i * (story ? 44 : 36)));
+        fy += rh;
+      }
+      g.textAlign = 'center';
     } else if (data.big) {
-      g.fillStyle = T.accent;
+      g.fillStyle = st === 'pov' || st === 'y2k' ? T.ink : T.accent;
       g.font = `700 ${story ? 300 : 240}px ${FONT}`;
+      if (st === 'y2k') { g.lineWidth = 18; g.strokeStyle = '#fff'; g.strokeText(data.big, W / 2, box.y + box.h / 2 + (story ? 100 : 80)); }
       g.fillText(data.big, W / 2, box.y + box.h / 2 + (story ? 100 : 80));
     } else if (data.quote) {
-      g.font = `600 ${story ? 58 : 46}px ${FONT}`; g.fillStyle = T.accent;
+      g.font = `600 ${story ? 58 : 46}px ${FONT}`; g.fillStyle = st === 'y2k' || st === 'gameboy' ? T.ink : T.accent;
       let qy = box.y + 60;
       qy += wrap(g, '“' + data.quote + '”', W / 2, qy, W - 200, story ? 70 : 56, 5) + 40;
       for (const [who, ans] of data.answers) {
@@ -178,12 +309,14 @@ export function createShare(ctx) {
         g.fillText(t(b.name), cx, cy + size / 2 + 44);
       }
     }
+    if (musicH) drawMusic(g, T, data.music, W, box.y + box.h + 24, story, st === 'player');
     g.fillStyle = T.ink;
-    let sy = box.y + box.h + 70;
-    if (data.sub) { g.font = `700 ${story ? 64 : 50}px ${FONT}`; g.fillText(data.sub, W / 2, sy); sy += story ? 80 : 62; }
-    if (data.sub2) { g.font = `600 ${story ? 46 : 38}px ${FONT}`; g.fillStyle = T.soft; g.fillText(data.sub2, W / 2, sy); }
-    g.fillStyle = T.accent; g.font = `700 ${story ? 46 : 36}px ${FONT}`;
-    g.fillText(t('Kendi evinizi kurun: {url}', { url: 'getloveroom.com' }), W / 2, H - (story ? 150 : 70)); // K20: karttan gelen davet
+    let sy = box.y + box.h + musicH + 70;
+    const polSub = st === 'polaroid' && data.image && !data.transparent; // polaroidin altına yazıldı
+    if (data.sub && !(polSub && !data.sub2)) { g.font = `700 ${story ? 64 : 50}px ${FONT}`; g.fillText(data.sub, W / 2, sy); sy += story ? 80 : 62; }
+    if (data.sub2 && !polSub) { g.font = `600 ${story ? 46 : 38}px ${FONT}`; g.fillStyle = T.soft; g.fillText(data.sub2, W / 2, sy); }
+    g.fillStyle = st === 'y2k' ? T.ink : T.accent; g.font = `700 ${story ? 46 : 36}px ${FONT}`;
+    g.fillText(st === 'gameboy' ? t('PRESS START: {url}', { url: 'getloveroom.com' }) : t('Kendi evinizi kurun: {url}', { url: 'getloveroom.com' }), W / 2, H - (story ? 150 : 70)); // K20: karttan gelen davet
     g.fillStyle = T.soft; g.font = `600 ${story ? 36 : 30}px ${FONT}`;
     if (story) g.fillText('#GetLoveRoom', W / 2, H - 95);
     return c;
@@ -192,12 +325,14 @@ export function createShare(ctx) {
   // ---------- Pencere ----------
   async function open(preset) {
     if (preset) kind = preset;
+    const kinds = Object.fromEntries(Object.entries(KINDS).filter(([, v]) => (single() ? !v.couple : !v.onlySingle)));
+    if (!kinds[kind]) kind = single() ? 'single' : 'room';
     const body = openSheet({ title: 'Paylaş', iconName: 'share', wide: true });
     const prev = h('img', { class: 'sharepreview', alt: '' });
     const status = h('p', { class: 'small center' }, 'Hazırlanıyor…');
     const row = (items, cur, set) => h('div', { class: 'tabs' }, ...Object.entries(items).map(([k, v]) => h('button', { class: k === cur ? 'sel' : '', onclick: () => { set(k); open(); } }, v.label || v.name || v)));
     body.append(
-      row(KINDS, kind, (k) => (kind = k)),
+      row(kinds, kind, (k) => (kind = k)),
       row(TEMPLATES, tpl, (k) => (tpl = k)),
       row({ story: 'Hikâye 9:16', square: 'Kare 1:1' }, fmt, (k) => (fmt = k)),
       kind === 'room' ? row({ on: 'Tablolar görünsün', off: 'Tablolar gizli' }, framesOn ? 'on' : 'off', (k) => (framesOn = k === 'on')) : null,
@@ -227,5 +362,8 @@ export function createShare(ctx) {
     ), h('p', { class: 'small' }, document.createTextNode(caption)));
   }
 
-  return { open };
+  /** Kartı pencere açmadan üretir (önizleme ve testler için). */
+  async function card(k, tp, f) { kind = k; tpl = tp; fmt = f; const d = await KINDS[k].make(); return d.error ? null : render(d); }
+
+  return { open, card };
 }

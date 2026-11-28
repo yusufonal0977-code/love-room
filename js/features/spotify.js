@@ -300,5 +300,7 @@ export function createSpotify(ctx) {
   }
 
   if (connected()) loadMe();
-  return { open, get playing() { return !!state?.playing; } };
+  return { open, get playing() { return !!state?.playing; },
+    /** Paylaşım kartı için: pikapta çalan şarkı. */
+    get now() { return state?.playing && state.trackName ? { title: state.trackName, artist: state.artist || '' } : null; } };
 }
