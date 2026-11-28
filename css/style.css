@@ -797,8 +797,7 @@ body.viewer #partnerPill .pav { display: none; }
   .sharewrap { grid-template-columns: 1fr; }
   .shareprev { position: static; }
   .shareprev .sharepreview { max-height: 38vh; }
-  .sharestep .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .sharestep .tabs::-webkit-scrollbar { display: none; }
-  .sharestep .tabs button { flex: none; }
+  .sharestep .tabs { gap: 5px; }
+  .sharestep .tabs button { padding: 5px 10px; font-size: 13px; }
   .sharewrap { display: flex; flex-direction: column; }
 }
