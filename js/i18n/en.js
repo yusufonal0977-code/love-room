@@ -213,6 +213,8 @@ export default {
  "Son açılanlar": "Recently opened",
  "Telefondan paylaş": "Share from your phone",
  "Paylaş": "Share",
+ "Açıklama kopyalandı: Instagram'da yapıştır, {ig} etiketi hazır": "Caption copied: paste it on Instagram, the {ig} tag is ready",
+ "{tag} akımına katıl: paylaşırken {ig} hesabını etiketle, evini görelim.": "Join the {tag} trend: tag {ig} when you share so we can see your place.",
   "Paylaş: hikâye ve kare": "Share: story and square",
   "Pikapta: {song}": "On the turntable: {song}",
   "Pikapta çalıyor": "On the turntable",

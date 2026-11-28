@@ -770,3 +770,4 @@ body.viewer #partnerPill .pav { display: none; }
 #top .chip.hunger:not(.warn) { display: none; }
 /* Mikrofon sorunu: düğmenin kendisi kırmızı */
 #bar #micBtn.err { color: var(--rose); box-shadow: inset 0 0 0 2px var(--rose); }
+.trendnote { color: var(--sun); font-size: 13px; margin: 0; }

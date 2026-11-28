@@ -2,7 +2,7 @@
 // Hikâye (1080×1920) ya da kare (1080×1080); sekiz şablon (POV, Şimdi çalıyor, Polaroid, Y2K, Retro oyun...);
 // oda kartında pikapta çalan şarkı; partneri olmayan için "Sevgili başvuru formu". Altta getloveroom.com ve #GetLoveRoom.
 import { h, icon, openSheet, toast, loadImg, saveImage } from '../ui.js';
-import { t } from '../i18n.js';
+import { t, lang } from '../i18n.js';
 import { petSprites, drawPetAcc } from '../art.js';
 import { APP_URL } from '../config.js';
 import { SCENES, DECOR } from '../scenes.js';
@@ -18,6 +18,10 @@ const TEMPLATES = {
   sunset: { name: 'Gün batımı', bg: ['#ff8a4c', '#5b3a8a'], ink: '#fff6e6', accent: '#ffe08a', soft: 'rgba(255,246,230,.75)', deco: 'sun' },
 };
 const FORMATS = { story: [1080, 1920], square: [1080, 1080] };
+// #MyLoveRoom akımı: her kartta ve açıklamada akım etiketi + Eclip'in Instagram hesapları (Türkçe kullanıcıya TR hesabı).
+const TREND = '#MyLoveRoom';
+const IG = lang === 'tr' ? '@eclipdevtr' : '@eclipdev';
+const IG_ALL = '@eclipdevtr @eclipdev';
 const FONT = "'Pixelify Sans', 'Tajawal', system-ui, sans-serif";
 
 export function createShare(ctx) {
@@ -317,8 +321,8 @@ export function createShare(ctx) {
     if (data.sub2 && !polSub) { g.font = `600 ${story ? 46 : 38}px ${FONT}`; g.fillStyle = T.soft; g.fillText(data.sub2, W / 2, sy); }
     g.fillStyle = st === 'y2k' ? T.ink : T.accent; g.font = `700 ${story ? 46 : 36}px ${FONT}`;
     g.fillText(st === 'gameboy' ? t('PRESS START: {url}', { url: 'getloveroom.com' }) : t('Kendi evinizi kurun: {url}', { url: 'getloveroom.com' }), W / 2, H - (story ? 150 : 70)); // K20: karttan gelen davet
-    g.fillStyle = T.soft; g.font = `600 ${story ? 36 : 30}px ${FONT}`;
-    if (story) g.fillText('#GetLoveRoom', W / 2, H - 95);
+    g.fillStyle = T.soft; g.font = `600 ${story ? 36 : 28}px ${FONT}`;
+    g.fillText(`${TREND} · ${IG}`, W / 2, H - (story ? 95 : 30));
     return c;
   }
 
@@ -344,9 +348,11 @@ export function createShare(ctx) {
     const url = canvas.toDataURL('image/png');
     prev.src = url;
     status.textContent = '';
-    const caption = `${data.caption} #GetLoveRoom ${t('Siz de kendi evinizi kurun:')} ${APP_URL.startsWith('http://localhost') ? 'https://getloveroom.com' : APP_URL}`;
+    const caption = `${data.caption} ${TREND} #GetLoveRoom ${IG_ALL} ${t('Siz de kendi evinizi kurun:')} ${APP_URL.startsWith('http://localhost') ? 'https://getloveroom.com' : APP_URL}`;
     body.append(h('div', { class: 'row wrap' },
       h('button', { class: 'primary', html: `${icon('share')} Paylaş`, onclick: async () => {
+        // Instagram paylaşımda açıklamayı almaz: önce panoya kopyala, gönderide/hikâyede yapıştırılsın (etiketler dahil)
+        navigator.clipboard?.writeText(caption).then(() => toast(t("Açıklama kopyalandı: Instagram'da yapıştır, {ig} etiketi hazır", { ig: IG }), 4000)).catch(() => {});
         if (window.LoveRoomApp?.shareImage) { window.LoveRoomApp.shareImage(url, caption, `getloveroom-${kind}.png`); ctx.live.stat('shares'); return; }
         try {
           const blob = await (await fetch(url)).blob();
@@ -359,7 +365,8 @@ export function createShare(ctx) {
       } }),
       h('button', { html: `${icon('download')} Galeriye kaydet`, onclick: () => saveImage(url, `getloveroom-${kind}.png`) }),
       h('button', { onclick: async () => { await navigator.clipboard?.writeText(caption); toast(t('Açıklama kopyalandı')); } }, 'Açıklamayı kopyala'),
-    ), h('p', { class: 'small' }, document.createTextNode(caption)));
+    ), h('p', { class: 'small trendnote' }, t('{tag} akımına katıl: paylaşırken {ig} hesabını etiketle, evini görelim.', { tag: TREND, ig: IG })),
+    h('p', { class: 'small' }, document.createTextNode(caption)));
   }
 
   /** Kartı pencere açmadan üretir (önizleme ve testler için). */
