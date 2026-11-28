@@ -26,7 +26,7 @@ const FONT = "'Pixelify Sans', 'Tajawal', system-ui, sans-serif";
 
 export function createShare(ctx) {
   const { game } = ctx;
-  let kind = 'room', tpl = 'night', fmt = 'story', framesOn = true;
+  let kind = null, tpl = 'night', fmt = 'story', framesOn = true;
   // Admin odası ve meyhane çift evi değil: orada kartta "ben & partnerim" yerine odadaki adminler yazar
 
   const single = () => !ctx.partnerUid?.();
@@ -327,46 +327,74 @@ export function createShare(ctx) {
   }
 
   // ---------- Pencere ----------
+  // Solda önizleme, sağda üç adım (ne / şablon / boyut), tek büyük Paylaş düğmesi ve "bizi etiketle" kutusu.
+  // Seçim değişince pencere yeniden açılmaz, yalnızca önizleme yenilenir.
   async function open(preset) {
     if (preset) kind = preset;
     const kinds = Object.fromEntries(Object.entries(KINDS).filter(([, v]) => (single() ? !v.couple : !v.onlySingle)));
     if (!kinds[kind]) kind = single() ? 'single' : 'room';
     const body = openSheet({ title: 'Paylaş', iconName: 'share', wide: true });
+    let url = '', caption = '', token = 0;
+
     const prev = h('img', { class: 'sharepreview', alt: '' });
-    const status = h('p', { class: 'small center' }, 'Hazırlanıyor…');
-    const row = (items, cur, set) => h('div', { class: 'tabs' }, ...Object.entries(items).map(([k, v]) => h('button', { class: k === cur ? 'sel' : '', onclick: () => { set(k); open(); } }, v.label || v.name || v)));
-    body.append(
-      row(kinds, kind, (k) => (kind = k)),
-      row(TEMPLATES, tpl, (k) => (tpl = k)),
-      row({ story: 'Hikâye 9:16', square: 'Kare 1:1' }, fmt, (k) => (fmt = k)),
-      kind === 'room' ? row({ on: 'Tablolar görünsün', off: 'Tablolar gizli' }, framesOn ? 'on' : 'off', (k) => (framesOn = k === 'on')) : null,
-      status, prev,
-    );
-    const data = await KINDS[kind].make();
-    if (data.error) { status.textContent = data.error; return; }
-    const canvas = await render(data);
-    const url = canvas.toDataURL('image/png');
-    prev.src = url;
-    status.textContent = '';
-    const caption = `${data.caption} ${TREND} #GetLoveRoom ${IG_ALL} ${t('Siz de kendi evinizi kurun:')} ${APP_URL.startsWith('http://localhost') ? 'https://getloveroom.com' : APP_URL}`;
-    body.append(h('div', { class: 'row wrap' },
-      h('button', { class: 'primary', html: `${icon('share')} Paylaş`, onclick: async () => {
-        // Instagram paylaşımda açıklamayı almaz: önce panoya kopyala, gönderide/hikâyede yapıştırılsın (etiketler dahil)
-        navigator.clipboard?.writeText(caption).then(() => toast(t("Açıklama kopyalandı: Instagram'da yapıştır, {ig} etiketi hazır", { ig: IG }), 4000)).catch(() => {});
-        if (window.LoveRoomApp?.shareImage) { window.LoveRoomApp.shareImage(url, caption, `getloveroom-${kind}.png`); ctx.live.stat('shares'); return; }
-        try {
-          const blob = await (await fetch(url)).blob();
-          const file = new File([blob], `getloveroom-${kind}.png`, { type: 'image/png' });
-          if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: caption }); ctx.live.stat('shares'); return; }
-        } catch (e) { if (e?.name === 'AbortError') return; }
-        saveImage(url, `getloveroom-${kind}.png`);
-        navigator.clipboard?.writeText(caption).catch(() => {});
-        toast(t('Görsel indirildi, açıklama kopyalandı'));
-      } }),
-      h('button', { html: `${icon('download')} Galeriye kaydet`, onclick: () => saveImage(url, `getloveroom-${kind}.png`) }),
-      h('button', { onclick: async () => { await navigator.clipboard?.writeText(caption); toast(t('Açıklama kopyalandı')); } }, 'Açıklamayı kopyala'),
-    ), h('p', { class: 'small trendnote' }, t('{tag} akımına katıl: paylaşırken {ig} hesabını etiketle, evini görelim.', { tag: TREND, ig: IG })),
-    h('p', { class: 'small' }, document.createTextNode(caption)));
+    const status = h('p', { class: 'small center' }, t('Hazırlanıyor…'));
+    const capText = h('p', { class: 'small sharecap' });
+    const chips = (items, cur, set, label) => h('div', { class: 'tabs' }, ...Object.entries(items).map(([k, v]) => h('button', {
+      class: k === cur ? 'sel' : '',
+      onclick: (e) => { set(k); e.currentTarget.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b === e.currentTarget)); update(); },
+    }, ...label(k, v))));
+    const step = (n, title, ...kids) => h('div', { class: 'sharestep' }, h('div', { class: 'lab' }, h('b', {}, String(n)), t(title)), ...kids);
+    const framesBtn = h('button', { class: framesOn ? 'sel' : '', onclick: () => { framesOn = !framesOn; framesBtn.classList.toggle('sel', framesOn); update(); } }, t('Tablolardaki fotoğraflar'));
+    const framesRow = h('div', { class: 'tabs' }, framesBtn);
+
+    const shareBtn = h('button', { class: 'primary big', html: `${icon('share')} ${t('Paylaş')}`, onclick: async () => {
+      if (!url) return;
+      // Instagram paylaşımda açıklamayı almaz: önce panoya kopyala, gönderide/hikâyede yapıştırılsın (etiketler dahil)
+      navigator.clipboard?.writeText(caption).then(() => toast(t("Açıklama kopyalandı: Instagram'da yapıştır, {ig} etiketi hazır", { ig: IG }), 4000)).catch(() => {});
+      if (window.LoveRoomApp?.shareImage) { window.LoveRoomApp.shareImage(url, caption, `getloveroom-${kind}.png`); ctx.live.stat('shares'); return; }
+      try {
+        const blob = await (await fetch(url)).blob();
+        const file = new File([blob], `getloveroom-${kind}.png`, { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: caption }); ctx.live.stat('shares'); return; }
+      } catch (e) { if (e?.name === 'AbortError') return; }
+      saveImage(url, `getloveroom-${kind}.png`);
+      toast(t('Görsel indirildi, açıklama kopyalandı'));
+    } });
+    const saveBtn = h('button', { html: `${icon('download')} ${t('Kaydet')}`, onclick: () => url && saveImage(url, `getloveroom-${kind}.png`) });
+
+    body.append(h('div', { class: 'sharewrap' },
+      h('div', { class: 'shareprev' }, status, prev,
+        h('div', { class: 'sharecta' },
+          h('b', {}, t('Bizi etiketle, seni de paylaşalım')),
+          h('span', {}, t('Paylaşırken {ig} hesabını etiketle ve {tag} yaz. Beğendiğimiz evleri kendi hesabımızda paylaşıyoruz.', { ig: IG, tag: TREND })),
+          h('small', {}, t('Açıklama Paylaş\'a basınca kopyalanır; Instagram\'da yapıştırman yeterli.')))),
+      h('div', { class: 'sharectl' },
+        step(1, 'Ne paylaşalım?', chips(kinds, kind, (k) => (kind = k), (k, v) => [t(v.label)])),
+        step(2, 'Şablon', chips(TEMPLATES, tpl, (k) => (tpl = k), (k, v) => [h('span', { class: 'sw', style: `background:linear-gradient(135deg,${v.bg[0]},${v.bg[1]})` }), t(v.name)])),
+        step(3, 'Boyut', chips({ story: 'Hikâye 9:16', square: 'Kare 1:1' }, fmt, (k) => (fmt = k), (k, v) => [t(v)]), framesRow),
+        h('div', { class: 'shareact' }, shareBtn, saveBtn),
+        h('details', { class: 'sharedet' }, h('summary', {}, t('Hazır açıklama')), capText,
+          h('button', { class: 'link', onclick: async () => { await navigator.clipboard?.writeText(caption); toast(t('Açıklama kopyalandı')); } }, t('Kopyala'))),
+        ctx.shareApp ? h('button', { class: 'link small', onclick: () => ctx.shareApp() }, t('Kart yerine yalnızca uygulamayı öner')) : null,
+      )));
+
+    async function update() {
+      const my = ++token;
+      framesRow.hidden = kind !== 'room';
+      status.textContent = t('Hazırlanıyor…'); status.hidden = false; prev.style.opacity = '.4';
+      shareBtn.disabled = saveBtn.disabled = true;
+      const data = await KINDS[kind].make();
+      if (my !== token) return;
+      if (data.error) { status.textContent = data.error; prev.removeAttribute('src'); prev.style.opacity = ''; url = ''; return; }
+      const canvas = await render(data);
+      if (my !== token) return;
+      url = canvas.toDataURL('image/png');
+      caption = `${data.caption} ${TREND} #GetLoveRoom ${IG_ALL} ${t('Siz de kendi evinizi kurun:')} ${APP_URL.startsWith('http://localhost') ? 'https://getloveroom.com' : APP_URL}`;
+      prev.src = url; prev.style.opacity = ''; status.hidden = true;
+      capText.textContent = caption;
+      shareBtn.disabled = saveBtn.disabled = false;
+    }
+    update();
   }
 
   /** Kartı pencere açmadan üretir (önizleme ve testler için). */

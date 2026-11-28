@@ -601,8 +601,10 @@ async function enterWorld(rid, fresh = false) {
   $('notifBtn').hidden = !pushConfigured();
   $('feedbackBtn').onclick = () => { $('menu').hidden = true; feedback.open(); };
   // Uygulamayı arkadaşına öner (test raporu): uygulamada paylaşım penceresi (tanıtım görseliyle), tarayıcıda Web Share ya da kopyala
-  $('shareAppBtn').onclick = async () => {
-    $('menu').hidden = true;
+  // Menüdeki "Bizi etiketle": kart paylaşım penceresi (#MyLoveRoom, @eclipdevtr). Uygulamayı öner pencerenin altında.
+  $('shareAppBtn').onclick = () => { $('menu').hidden = true; share.open(); };
+  ctx.shareApp = async () => {
+    closeSheet();
     const link = inApp() ? PLAY_URL : 'https://getloveroom.com';
     const text = t('Uzaktaki sevgilinle ortak bir piksel ev: birlikte film izleyin, müzik dinleyin, oyun oynayın. Ücretsiz:') + ' ' + link;
     track('app_share');
