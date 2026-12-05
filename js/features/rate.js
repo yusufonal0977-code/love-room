@@ -3,7 +3,7 @@
 // en çok 3 kez sorulur, "Bir daha sorma" ya da Play'e gidince bir daha çıkmaz. Yıldıza göre ayrım yapılmaz (Play politikası).
 import { h, icon } from '../ui.js';
 import { t } from '../i18n.js';
-import { inApp, PLAY_URL } from './app.js';
+import { inApp, PLAY_MARKET, PLAY_URL } from './app.js';
 
 const KEY = 'lr.rate', DAY = 864e5;
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -22,7 +22,7 @@ export function createRate() {
   const close = () => { card?.remove(); card = null; };
   const later = () => { s.last = Date.now(); s.shown = (s.shown || 0) + 1; save(s); close(); };
   const never = () => { s.never = true; save(s); close(); };
-  const toPlay = () => { s.done = true; save(s); close(); if (inApp()) location.href = PLAY_URL; else window.open(PLAY_URL, '_blank', 'noopener'); };
+  const toPlay = () => { s.done = true; save(s); close(); if (inApp()) location.href = PLAY_MARKET; else window.open(PLAY_URL, '_blank', 'noopener'); };
 
   function show() {
     if (card) return;
@@ -47,7 +47,7 @@ export function createRate() {
   return {
     start() {
       if (new URLSearchParams(location.search).has('rate')) { setTimeout(show, 1500); return; } // ön izleme
-      // Play sayfası kapalı testte yalnızca test kullanıcılarına açık: şimdilik kart yalnızca uygulamayı kuranlara çıkar
+      // Play'de yalnızca uygulamayı kuranlar yorum yazabilir: kart kendiliğinden yalnızca uygulamada çıkar (menüdeki düğme herkese açık)
       if (inApp() && due()) timer = setTimeout(tick, 5 * 60_000);
     },
     show,

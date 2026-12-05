@@ -10,6 +10,8 @@ import { t } from '../i18n.js';
 export const inApp = () => !!window.LoveRoomApp;
 export const APK_URL = 'https://github.com/yusufonal0977-code/love-room/releases/download/android/GetLoveRoom.apk';
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.eclip.getloveroom';
+/** Uygulamanın içinden Play Store uygulamasını doğrudan açar (WebView https dışı linkleri telefona verir). */
+export const PLAY_MARKET = 'market://details?id=com.eclip.getloveroom';
 /** Kapalı test katılım bağlantısı: yalnızca test listesindeki Gmail hesaplarıyla çalışır. */
 /** Erken erişim isteği bildirimi: Apps Script web uygulaması adresi şirket posta kutusuna hatırlatma e-postası yollar (adres başka yerde saklanmaz). */
 const REQUEST_URL = 'https://script.google.com/macros/s/AKfycbwyq3xKCuAp0OojTFwRxc4NWs9lQdZHQYncdDEJaKhN80ZXNTY3bXK3poa5LFPhZ5WrFA/exec';
