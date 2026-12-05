@@ -99,6 +99,8 @@ async function boot() {
 // ---------- Giriş ----------
 function showGate() {
   show('gate');
+  // Play rozeti: uygulamanın içinde ve iPhone'da gereksiz
+  $('playBadge').hidden = $('playNote').hidden = inApp() || /iPhone|iPad|iPod/i.test(navigator.userAgent);
   if (inviteCode) $('gateNote').textContent = t('Partnerin seni bekliyor. Giriş yap ve odaya gel.');
 }
 // Android uygulamasında geri tuşu: önce açık pencere/menü kapanır; kapatacak bir şey yoksa uygulama arka plana gider

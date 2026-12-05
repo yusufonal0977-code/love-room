@@ -12,10 +12,6 @@ export const APK_URL = 'https://github.com/yusufonal0977-code/love-room/releases
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.eclip.getloveroom';
 /** Uygulamanın içinden Play Store uygulamasını doğrudan açar (WebView https dışı linkleri telefona verir). */
 export const PLAY_MARKET = 'market://details?id=com.eclip.getloveroom';
-/** Kapalı test katılım bağlantısı: yalnızca test listesindeki Gmail hesaplarıyla çalışır. */
-/** Erken erişim isteği bildirimi: Apps Script web uygulaması adresi şirket posta kutusuna hatırlatma e-postası yollar (adres başka yerde saklanmaz). */
-const REQUEST_URL = 'https://script.google.com/macros/s/AKfycbwyq3xKCuAp0OojTFwRxc4NWs9lQdZHQYncdDEJaKhN80ZXNTY3bXK3poa5LFPhZ5WrFA/exec';
-export const TEST_URL = 'https://play.google.com/apps/testing/com.eclip.getloveroom';
 
 export function connectApp(ctx, { rid, care, draw, life, spotify }) {
   const app = window.LoveRoomApp;
@@ -89,32 +85,14 @@ export function openWidgets() {
   if (!app) b.append(h('button', { class: 'primary', html: `${icon('download')} ${t('Android uygulamasını indir')}`, onclick: () => openDownload() }));
 }
 
-/** Menüdeki "Uygulamayı telefona indir": uygulama şimdilik Google Play'de erken erişimde; Gmail adresi test listesine eklenmek üzere bize iletilir. */
+/** Menüdeki "Uygulamayı telefona indir": uygulama Google Play'de herkese açık. */
 export function openDownload() {
   const b = openSheet({ title: 'Uygulamayı telefona indir', iconName: 'download' });
   const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   b.append(h('p', {}, t('Android uygulamasıyla ana ekrana widget ekleyebilirsiniz: ortak tuvaliniz, evcil dostunuz ve ilişki saatiniz telefonun ekranında durur.')));
-  if (ios) { b.append(h('p', { class: 'small' }, t('iPhone uygulaması henüz yok. Şimdilik Safari\'de Paylaş, sonra "Ana Ekrana Ekle" ile siteyi uygulama gibi açabilirsin.'))); return; }
-  const KEY = 'lr.testReq';
-  let sent = null;
-  try { sent = localStorage.getItem(KEY); } catch { /* özel pencere */ }
-  b.append(h('p', {}, t('Android uygulaması Google Play\'de şimdilik erken erişimde. Önce test listesine eklenmen gerekiyor.')));
-  const email = h('input', { type: 'email', inputmode: 'email', autocomplete: 'email', maxlength: 120, placeholder: t('Gmail adresin'), value: sent || '' });
-  const state = h('p', { class: 'note okbox', hidden: !sent }, t('Aldık! Listeye eklenince aşağıdaki bağlantıdan katılabilirsin.'));
-  const send = h('button', { class: 'primary', onclick: async () => {
-    const v = email.value.trim().toLowerCase();
-    if (v.length > 120 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast(t('Geçerli bir e-posta adresi yaz'));
-    send.disabled = true;
-    try {
-      // Yanıt okunamaz (no-cors); ağ hatası olmazsa istek iletilmiş sayılır
-      await fetch(REQUEST_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ email: v, lang: document.documentElement.lang || 'tr' }) });
-      try { localStorage.setItem(KEY, v); } catch { /* özel pencere */ }
-      state.hidden = false;
-    } catch (e) { console.warn(e); toast(t('Gönderilemedi, tekrar dene')); }
-    send.disabled = false;
-  } }, t('Erken erişim iste'));
-  b.append(h('div', { class: 'row grow' }, email, send), state,
-    h('p', { class: 'small' }, t('Zaten listedeysen: bağlantıdan \'Test kullanıcısı ol\' de, sonra Google Play\'den indir.')),
-    h('button', { html: `${icon('link')} ${t('Katılım bağlantısını aç')}`, onclick: () => { location.href = TEST_URL; } }),
-    h('p', { class: 'small' }, t('Beklemek istemezsen uygulamayı dosya olarak da indirebilirsin.'), ' ', h('a', { href: APK_URL }, t('APK dosyasını indir'))));
+  if (ios) { b.append(h('p', { class: 'small' }, t("iPhone uygulaması henüz yok. Şimdilik Safari'de Paylaş, sonra \"Ana Ekrana Ekle\" ile siteyi uygulama gibi açabilirsin."))); return; }
+  const badge = h('a', { class: 'playbadge', href: PLAY_URL, target: '_blank', rel: 'noopener' });
+  badge.innerHTML = document.querySelector('#playBadge .playtri')?.outerHTML || '';
+  badge.append(h('span', {}, h('small', {}, t('Android uygulaması')), h('b', {}, t("Google Play'den indir"))));
+  b.append(h('p', {}, t("Get Love Room artık Google Play'de. Ücretsiz indir, aynı hesapla gir; evin seni bekliyor.")), h('div', { class: 'center' }, badge));
 }
