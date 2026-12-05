@@ -1,3 +1,11 @@
+// Play'de yorum: Android 2.0.1+ Google'ın uygulama içi yorum penceresini açar (app.review); eski sürüm Play Store
+// uygulamasındaki sayfayı, tarayıcı Play'in web sayfasını açar. Menüdeki "Değerlendir" ve "Görüş" doğrudan bunu çağırır.
+export function openReview() {
+  const app = window.LoveRoomApp;
+  if (typeof app?.review === 'function') return app.review();
+  if (app) location.href = PLAY_MARKET; else window.open(PLAY_URL, '_blank', 'noopener');
+}
+
 // Değerlendirme kartı: nadiren, rahatsız etmeden. Yıldız seçilince Google Play'deki yorum sayfası açılır; yorum Play'e yazılır, bizim veritabanımıza değil.
 // Koşullar: en az 3 farklı günde kullanım, ilk günden 2 gün sonrası, odada 5 dk, açık pencere yok; "Sonra" ile 14 gün susar,
 // en çok 3 kez sorulur, "Bir daha sorma" ya da Play'e gidince bir daha çıkmaz. Yıldıza göre ayrım yapılmaz (Play politikası).
@@ -22,7 +30,7 @@ export function createRate() {
   const close = () => { card?.remove(); card = null; };
   const later = () => { s.last = Date.now(); s.shown = (s.shown || 0) + 1; save(s); close(); };
   const never = () => { s.never = true; save(s); close(); };
-  const toPlay = () => { s.done = true; save(s); close(); if (inApp()) location.href = PLAY_MARKET; else window.open(PLAY_URL, '_blank', 'noopener'); };
+  const toPlay = () => { s.done = true; save(s); close(); openReview(); };
 
   function show() {
     if (card) return;
@@ -51,6 +59,8 @@ export function createRate() {
       if (inApp() && due()) timer = setTimeout(tick, 5 * 60_000);
     },
     show,
+    /** Menüden: kart göstermeden doğrudan Play'deki yorum ekranı */
+    go() { s.done = true; save(s); close(); openReview(); },
     stop() { clearTimeout(timer); close(); },
   };
 }

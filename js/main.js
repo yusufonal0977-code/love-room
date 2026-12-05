@@ -30,7 +30,6 @@ import { createSleep } from './features/sleep.js';
 import { trackActivity, track } from './features/metrics.js';
 import { createGoals } from './features/goals.js';
 import { burst, sfx, sfxOn, toggleSfx } from './features/juice.js';
-import { createFeedback } from './features/feedback.js';
 import { createPush, pushConfigured } from './features/push.js';
 import { DONATE_URL } from './config.js';
 import { createWaiting } from './features/waiting.js';
@@ -430,7 +429,6 @@ async function enterWorld(rid, fresh = false) {
   const showcase = createShowcase(ctx);
   // Haftalık hedef, görüş formu, bildirimler (K38, K39, K24). Her live.stat hem haftalık hedefe hem olay sayacına (K12) yazılır.
   goals = createGoals(ctx); push = createPush(ctx);
-  const feedback = createFeedback(ctx);
   Object.assign(ctx, { goals, push });
   const rawStat = live.stat;
   live.stat = (key, n) => { goals.did(key); track(key); return rawStat(key, n); };
@@ -599,7 +597,7 @@ async function enterWorld(rid, fresh = false) {
   };
   $('notifBtn').onclick = () => { $('menu').hidden = true; push.open(); };
   $('notifBtn').hidden = !pushConfigured();
-  $('feedbackBtn').onclick = () => { $('menu').hidden = true; feedback.open(); };
+  $('feedbackBtn').onclick = () => { $('menu').hidden = true; ctx.rate.go(); }; // görüşler artık Play'de yorum olarak
   // Uygulamayı arkadaşına öner (test raporu): uygulamada paylaşım penceresi (tanıtım görseliyle), tarayıcıda Web Share ya da kopyala
   // Menüdeki "Bizi etiketle": kart paylaşım penceresi (#MyLoveRoom, @eclipdevtr). Uygulamayı öner pencerenin altında.
   $('shareAppBtn').onclick = () => { $('menu').hidden = true; share.open(); };
@@ -620,7 +618,7 @@ async function enterWorld(rid, fresh = false) {
     toast(t('Paylaşım metni kopyalandı'));
   };
   // Bizi değerlendir (test raporu): yıldız kartı açılır, oradan Google Play yorum sayfasına gidilir
-  $('rateBtn').onclick = () => { $('menu').hidden = true; ctx.rate.show(); };
+  $('rateBtn').onclick = () => { $('menu').hidden = true; ctx.rate.go(); };
   // Oyun sesleri (kalp, partner geldi, rozet): menüden açılıp kapanır; durum simgede ve yazıda görünür
   const sfxTile = () => { const on = sfxOn(); tile('sfxBtn', on ? 'sound' : 'soundOff'); $('sfxBtn').classList.toggle('off', !on); $('sfxBtn').setAttribute('aria-pressed', String(on)); $('sfxBtn').title = t(on ? 'Oyun sesleri açık' : 'Oyun sesleri kapalı'); };
   sfxTile();

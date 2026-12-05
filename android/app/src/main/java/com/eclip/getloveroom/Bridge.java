@@ -74,6 +74,11 @@ public class Bridge {
     return android.appwidget.AppWidgetManager.getInstance(ctx).requestPinAppWidget(new android.content.ComponentName(ctx, cls), null, null);
   }
   @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+  /** Google Play'in uygulama içi yorum penceresi (açılamazsa Play Store'daki sayfa). */
+  @JavascriptInterface public void review() {
+    MainActivity a = act.get();
+    if (a != null) a.runOnUiThread(a::requestReview);
+  }
 
   /** Google ile giriş: Google, uygulama içindeki sayfada girişe izin vermez; tarayıcıda yapılır, sonuç getloveroom://auth ile döner. */
   @JavascriptInterface public void googleLogin() {
@@ -143,6 +148,7 @@ public class Bridge {
         case "setOrientation": setOrientation(a.optString(0)); break;
         case "pinWidget": pinWidget(a.optString(0)); break;
         case "googleLogin": googleLogin(); break;
+        case "review": review(); break;
         case "saveImage": if (!saveImage(a.optString(0), a.optString(1))) Toast.makeText(ctx, R.string.save_failed, Toast.LENGTH_SHORT).show(); break;
         case "shareImage": shareImage(a.optString(0), a.optString(1), a.optString(2)); break;
         default: break;

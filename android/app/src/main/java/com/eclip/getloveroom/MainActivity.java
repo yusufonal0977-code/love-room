@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
         + "setOrientation:function(o){st.orientation=o==='portrait'?'portrait':'landscape';p('setOrientation',[st.orientation])},"
         + "canPinWidget:function(){return !!st.canPin},pinWidget:function(k){p('pinWidget',[k]);return !!st.canPin},"
         + "version:function(){return st.version},saveImage:function(d,n){p('saveImage',[String(d),n]);return true},"
-        + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true}};})();";
+        + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true},review:function(){p('review',[])}};})();";
     shim = WebViewCompat.addDocumentStartJavaScript(web, js, ORIGINS);
   }
 
@@ -179,6 +179,20 @@ public class MainActivity extends Activity {
   static void applyOrientation(Activity a) {
     String o = Bridge.prefs(a).getString("orientation", "landscape");
     a.setRequestedOrientation("portrait".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+  }
+  /** Uygulama içi yorum: Google günlük sınırı aşılınca pencereyi hiç göstermez ve hemen biter; o zaman Play sayfası açılır. */
+  void requestReview() {
+    Uri market = Uri.parse("market://details?id=" + getPackageName());
+    try {
+      com.google.android.play.core.review.ReviewManager m = com.google.android.play.core.review.ReviewManagerFactory.create(this);
+      m.requestReviewFlow().addOnCompleteListener(t -> {
+        if (!t.isSuccessful() || isFinishing()) { openOutside(market); return; }
+        long t0 = android.os.SystemClock.elapsedRealtime();
+        m.launchReviewFlow(this, t.getResult()).addOnCompleteListener(r -> {
+          if (android.os.SystemClock.elapsedRealtime() - t0 < 1500) openOutside(market);
+        });
+      });
+    } catch (Exception e) { openOutside(market); }
   }
   void openOutside(Uri u) { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { } }
 
