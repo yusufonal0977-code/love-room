@@ -103,6 +103,15 @@ export function createShare(ctx) {
     } },
   };
 
+  /** Pikapta çalan şarkı her kart türüne eklenir (yalnızca "Evimiz" değil). */
+  async function makeData(k) {
+    const d = await KINDS[k].make();
+    if (d.error || 'music' in d) return d;
+    d.music = nowPlaying();
+    if (d.music) d.caption += ' · ' + t('Pikapta: {song}', { song: d.music.title });
+    return d;
+  }
+
   /** Oda görüntüsü: piksel oyun ekranı büyütülür; istenirse duvardaki fotoğraflar (ve her zaman tabelalar) üstüne gerçek çözünürlükte konur. */
   function roomShot() {
     const S = 6, src = game.canvas, c = document.createElement('canvas');
@@ -383,7 +392,7 @@ export function createShare(ctx) {
       framesRow.hidden = kind !== 'room';
       status.textContent = t('Hazırlanıyor…'); status.hidden = false; prev.style.opacity = '.4';
       shareBtn.disabled = saveBtn.disabled = true;
-      const data = await KINDS[kind].make();
+      const data = await makeData(kind);
       if (my !== token) return;
       if (data.error) { status.textContent = data.error; prev.removeAttribute('src'); prev.style.opacity = ''; url = ''; return; }
       const canvas = await render(data);
@@ -398,7 +407,7 @@ export function createShare(ctx) {
   }
 
   /** Kartı pencere açmadan üretir (önizleme ve testler için). */
-  async function card(k, tp, f) { kind = k; tpl = tp; fmt = f; const d = await KINDS[k].make(); return d.error ? null : render(d); }
+  async function card(k, tp, f) { kind = k; tpl = tp; fmt = f; const d = await makeData(k); return d.error ? null : render(d); }
 
   return { open, card };
 }
