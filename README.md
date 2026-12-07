@@ -50,7 +50,7 @@ Türkçe, English, Español, Deutsch, Français, Português, العربية (sa�
 
 - Sadece HTML + JavaScript (derleme yok). GitHub Pages'te yayınlanır.
 - Giriş ve gerçek zamanlı veri: Firebase (Authentication + Realtime Database). Güvenlik kuralları: [`database.rules.json`](database.rules.json).
-- Ses ve görüntü tarayıcılar arasında doğrudan akar (WebRTC); zor ağlarda Metered TURN aktarıcısı kullanılır. Firebase sadece bağlantı mesajlarını taşır.
+- Ses ve görüntü tarayıcılar arasında doğrudan akar (WebRTC); zor ağlarda Cloudflare TURN aktarıcısı kullanılır. Firebase sadece bağlantı mesajlarını taşır.
 - Spotify: PKCE ile giriş (gizli anahtar yok). Geliştirme modunda dinleyecek hesapların Spotify panelinde User Management'a eklenmesi gerekir.
 - Yerelde denemek için klasörü herhangi bir statik sunucuyla aç (örn. `npx serve`).
 

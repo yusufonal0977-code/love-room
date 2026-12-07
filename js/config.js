@@ -14,7 +14,7 @@ export const firebaseConfig = {
 export const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
 /**
- * Sesli/görüntülü sohbet bağlantı sunucuları. STUN çoğu ağda yeter; mobil veri ve bazı modemlerde bağlantı TURN (Metered)
+ * Sesli/görüntülü sohbet bağlantı sunucuları. STUN çoğu ağda yeter; mobil veri ve bazı modemlerde bağlantı TURN (Cloudflare; Apps Script ayarıyla Metered da olabilir)
  * aracılığıyla kurulur. TURN kimliği artık kodda durmaz (K1): Google Apps Script servisi (tools/apps-script/turn-kimlik.gs)
  * 24 saat geçerli kimliği verir; cihaz 6 saat önbellekte tutar. Servise ulaşılamazsa yalnızca STUN ile denenir.
  */

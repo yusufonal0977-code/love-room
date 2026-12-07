@@ -1,7 +1,7 @@
 // English legal texts and About page. Shown for every language except Turkish.
 // The Turkish version (legal.js) is the original; titles stay as Turkish keys so the interface translates them.
 
-const DATE = 'November 22, 2026';
+const DATE = 'December 7, 2026';
 const CONTACT = 'eclipsoftware.dev@gmail.com';
 const COMPANY = 'Eclip Software &amp; Entertainment Company';
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
@@ -76,7 +76,7 @@ export const LEGAL_EN = [
   <li><b>Account:</b> if you sign in with Google, the name and email address Google gives us (kept in Firebase Authentication). For guest sign-in, only the name you type.</li>
   <li><b>Profile:</b> your display name, your character's look, your sun/moon choice, your time zone (to show two different skies) and your language.</li>
   <li><b>Your home's content:</b> your position in the home and which room you're in, furniture and decor choices, photos you hang in frames or add to the album, photo booth shots, drawings, diary entries and letters, question jar answers, relationship dates, game scores, cat and flower status, badge counters, links opened on the TV and playback position, and info about the song you're listening to together.</li>
-  <li><b>Voice/video chat and sharing:</b> microphone, camera and screen/video sharing flow directly and encrypted between your two devices (WebRTC). <b>We don't record or store them.</b> On some networks the connection passes through a relay server (Metered TURN) that cannot see the content.</li>
+  <li><b>Voice/video chat and sharing:</b> microphone, camera and screen/video sharing flow directly and encrypted between your two devices (WebRTC). <b>We don't record or store them.</b> On some networks the connection passes through a relay server (Cloudflare TURN) that cannot see the content.</li>
   <li><b>Spotify:</b> if you connect Spotify, the access token is stored only on your device. So your partner can see them, the names and cover images of your public/collaborative playlists are written to your home.</li>
   <li><b>Android app (Google Play):</b> The app opens the website. So the home screen widgets (canvas, your pet, relationship clock, record player) can update, your session key and widget images are stored <b>only on your phone</b> and are excluded from backups. Camera and microphone permission is requested only when you start a voice/video chat; photos are accessed only for the file you pick. The app has no ads, analytics or tracking tools.</li>
   <li><b>Usage counter:</b> To see how the Service is used, while the app is open we keep a daily "active today" mark and a last-seen time (tied to your user ID; only administrators can see them). We may also keep counts of events that do not identify you, such as "home created" or "partner joined". No third-party analytics or advertising tools are used.</li>
@@ -90,7 +90,7 @@ export const LEGAL_EN = [
 <h4>Who it's shared with</h4>
 <ul>
   <li><b>Your partner:</b> sees everything you add to the home. The diary and jar answers are shared between you.</li>
-  <li><b>Service providers</b> working on our behalf: Google Firebase (authentication, database and notifications; European Union, Belgium region), GitHub Pages (website hosting), Metered (connection relay), Google Apps Script (forwarding early access requests to our company inbox).</li>
+  <li><b>Service providers</b> working on our behalf: Google Firebase (authentication, database and notifications; European Union, Belgium region), GitHub Pages (website hosting), Cloudflare (connection relay), Google Apps Script (forwarding early access requests to our company inbox).</li>
   <li><b>Services you open:</b> when you open YouTube or another site on the TV, or connect Spotify, those services process data under their own privacy policies (e.g. YouTube cookies).</li>
   <li>Competent authorities, when required by law.</li>
 </ul>
@@ -122,7 +122,7 @@ export const LEGAL_EN = [
 <h4>How it's collected</h4>
 <p>Data is collected electronically and automatically from what you enter and share while using the app, and from Google when you sign in with Google.</p>
 <h4>Transfers</h4>
-<p>Data may be transferred to Google LLC for hosting and database services (Firebase, European Union – Belgium servers), to Metered for connection relaying, to Google (Apps Script) for forwarding early access requests, to GitHub for publishing the website (abroad), and to legally authorised bodies. Transfers abroad rely on the explicit consent you gave at sign-in. You can withdraw your consent at any time; since the Service can't work without it, your data will then be deleted.</p>
+<p>Data may be transferred to Google LLC for hosting and database services (Firebase, European Union – Belgium servers), to Cloudflare for connection relaying, to Google (Apps Script) for forwarding early access requests, to GitHub for publishing the website (abroad), and to legally authorised bodies. Transfers abroad rely on the explicit consent you gave at sign-in. You can withdraw your consent at any time; since the Service can't work without it, your data will then be deleted.</p>
 <h4>Your rights (KVKK Art. 11)</h4>
 <p>You have the right to learn whether your data is processed, request information, learn whether it is used for its purpose, know who it is transferred to, request correction of incomplete or incorrect data, request deletion or destruction, request that these actions be notified to recipients, object to results against you arising from automated analysis, and claim compensation for damage caused by unlawful processing.</p>
 <p>Send your requests to ${mail}; they will be answered free of charge within 30 days at the latest. If you are not satisfied with the answer, you can complain to the Personal Data Protection Board.</p>`,

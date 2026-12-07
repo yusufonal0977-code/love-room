@@ -1,8 +1,8 @@
 // Hakkımızda, iletişim ve hukuki metinler. Uygulama içinde ve legal.html sayfasında aynı içerik gösterilir.
 // Metin değişirse LEGAL_VERSION artırılır; kullanıcılar bir sonraki girişte yeniden onaylar.
 
-export const LEGAL_VERSION = 2;
-export const LEGAL_DATE = '22 Kasım 2026';
+export const LEGAL_VERSION = 3;
+export const LEGAL_DATE = '7 Aralık 2026';
 export const CONTACT = 'eclipsoftware.dev@gmail.com';
 const COMPANY = 'Eclip Software &amp; Entertainment Company';
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
@@ -80,7 +80,7 @@ const LEGAL_TR = [
   <li><b>Hesap:</b> Google ile girerseniz Google'ın bize ilettiği adınız ve e-posta adresiniz (Firebase Authentication'da tutulur). Misafir girişte yalnızca yazdığınız isim.</li>
   <li><b>Profil:</b> görünen adınız, karakterinizin görünümü, güneş/ay seçiminiz, saat diliminiz (iki farklı gökyüzünü göstermek için).</li>
   <li><b>Evinizin içeriği:</b> evdeki konumunuz ve o an hangi odada olduğunuz, eşya ve dekor tercihleri, tablolara astığınız ve albüme eklediğiniz fotoğraflar, fotoğraf kabini kareleri, çizimler, günlük yazıları ve mektuplar, soru kavanozu cevapları, ilişki tarihleri, oyun skorları, kedi ve çiçek durumu, rozet sayaçları, TV'de açılan linkler ve oynatma konumu, birlikte dinlenen şarkı bilgisi.</li>
-  <li><b>Sesli/görüntülü sohbet ve paylaşım:</b> Mikrofon, kamera ve ekran/ video paylaşımı doğrudan iki cihaz arasında, şifreli olarak (WebRTC) akar. <b>Kaydetmiyor, saklamıyoruz.</b> Bazı ağlarda bağlantı, içeriği göremeyen bir aktarma sunucusu (Metered TURN) üzerinden geçer.</li>
+  <li><b>Sesli/görüntülü sohbet ve paylaşım:</b> Mikrofon, kamera ve ekran/ video paylaşımı doğrudan iki cihaz arasında, şifreli olarak (WebRTC) akar. <b>Kaydetmiyor, saklamıyoruz.</b> Bazı ağlarda bağlantı, içeriği göremeyen bir aktarma sunucusu (Cloudflare TURN) üzerinden geçer.</li>
   <li><b>Spotify:</b> Spotify'ı bağlarsanız erişim anahtarı yalnızca sizin cihazınızda saklanır. Partnerinizin görebilmesi için herkese açık/ortak çalma listelerinizin adı ve kapak görseli evinize yazılır.</li>
   <li><b>Android uygulaması (Google Play):</b> Uygulama siteyi açar; ana ekran widget'larının (tuval, evcil dostunuz, ilişki saati, pikap) güncellenebilmesi için oturum anahtarınız ve widget görselleri <b>yalnızca telefonunuzda</b> saklanır ve yedeğe alınmaz. Kamera ve mikrofon izni yalnızca sesli/görüntülü sohbeti açtığınızda istenir; fotoğraflara yalnızca sizin seçtiğiniz dosya için erişilir. Uygulamada reklam, analiz ya da takip aracı yoktur.</li>
   <li><b>Kullanım sayacı:</b> Hizmetin nasıl kullanıldığını görebilmek için uygulama açıkken günlük bir "bugün aktif" işareti ve son görülme zamanı tutulur (kullanıcı kimliğinizle; yalnızca yöneticiler görür). Ayrıca "ev kuruldu", "partner katıldı" gibi kişiyi tanımlamayan olay sayıları tutulabilir. Dışarıdan bir analiz ya da reklam aracı kullanılmaz.</li>
@@ -94,7 +94,7 @@ const LEGAL_TR = [
 <h4>Kimlerle paylaşılır</h4>
 <ul>
   <li><b>Partneriniz:</b> evinize eklediğiniz her şeyi görür. Günlük ve kavanoz cevapları ikinize ortaktır.</li>
-  <li><b>Hizmet sağlayıcılar</b> (bizim adımıza işlerler): Google Firebase (kimlik doğrulama, veritabanı ve bildirimler; Avrupa Birliği, Belçika bölgesi), GitHub Pages (sitenin barındırılması), Metered (bağlantı aktarma), Google Apps Script (erken erişim isteğinin şirket e-postasına iletilmesi).</li>
+  <li><b>Hizmet sağlayıcılar</b> (bizim adımıza işlerler): Google Firebase (kimlik doğrulama, veritabanı ve bildirimler; Avrupa Birliği, Belçika bölgesi), GitHub Pages (sitenin barındırılması), Cloudflare (bağlantı aktarma), Google Apps Script (erken erişim isteğinin şirket e-postasına iletilmesi).</li>
   <li><b>Sizin açtığınız hizmetler:</b> TV'de YouTube ya da başka bir site açtığınızda, Spotify'ı bağladığınızda o hizmetler kendi gizlilik politikalarına göre veri işler (ör. YouTube çerezleri).</li>
   <li>Kanunen zorunlu olduğunda yetkili makamlar.</li>
 </ul>
@@ -126,7 +126,7 @@ const LEGAL_TR = [
 <h4>Toplama yöntemi</h4>
 <p>Veriler, uygulamayı kullanırken sizin girdiğiniz ve paylaştığınız bilgilerden, Google ile girişte Google'dan elektronik ortamda otomatik yolla toplanır.</p>
 <h4>Aktarım</h4>
-<p>Veriler; barındırma ve veritabanı hizmeti için Google LLC'ye (Firebase, Avrupa Birliği - Belçika sunucuları), bağlantı aktarımı için Metered'e, erken erişim isteklerinin iletilmesi için Google'a (Apps Script), sitenin yayını için GitHub'a (yurt dışı) ve kanunen yetkili kurumlara aktarılabilir. Yurt dışına aktarım, giriş sırasında verdiğiniz açık rızaya dayanır. Rızanızı dilediğiniz an geri alabilirsiniz; bu durumda Hizmet çalışamayacağı için verileriniz silinir.</p>
+<p>Veriler; barındırma ve veritabanı hizmeti için Google LLC'ye (Firebase, Avrupa Birliği - Belçika sunucuları), bağlantı aktarımı için Cloudflare'e, erken erişim isteklerinin iletilmesi için Google'a (Apps Script), sitenin yayını için GitHub'a (yurt dışı) ve kanunen yetkili kurumlara aktarılabilir. Yurt dışına aktarım, giriş sırasında verdiğiniz açık rızaya dayanır. Rızanızı dilediğiniz an geri alabilirsiniz; bu durumda Hizmet çalışamayacağı için verileriniz silinir.</p>
 <h4>Haklarınız (KVKK m. 11)</h4>
 <p>Verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, amacına uygun kullanılıp kullanılmadığını öğrenme, aktarıldığı kişileri bilme, eksik/yanlış işlenmişse düzeltilmesini, silinmesini ya da yok edilmesini isteme, bu işlemlerin aktarılan kişilere bildirilmesini isteme, otomatik analiz sonucu aleyhinize bir sonuca itiraz etme ve kanuna aykırı işleme nedeniyle zararın giderilmesini talep etme haklarına sahipsiniz.</p>
 <p>Başvurularınızı ${mail} adresine iletebilirsiniz; en geç 30 gün içinde ücretsiz yanıtlanır. Yanıttan memnun kalmazsanız Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.</p>`,
