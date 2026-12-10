@@ -33,7 +33,7 @@ function books(g, x, y, n, h, seed) { // rafta kitap sırası: dış hatlı sır
 export function drawSomine(g, col, wallpaper, fireplace) {
   wall(g, col, wallpaper);
   wainscot(g, shade(col.wall, -0.25), '#e0b25a');
-  floor(g, col.floor);
+  floor(g, col.floor, col.parquet);
   // İlişki saati: altın kasa, sarkaç kutusu (kollar dyn'de)
   R(g, 126, 13, 14, 18, OUT); R(g, 125, 14, 16, 16, OUT);
   const gk = ramp('#e0b25a');
@@ -236,7 +236,7 @@ export function flower(g, x, y, t, { stage, wilt }) {
 export function drawHobi(g, col, wallpaper) {
   wall(g, col, wallpaper);
   wainscot(g, '#ffd75e', '#e0a92a');
-  floor(g, col.floor);
+  floor(g, col.floor, col.parquet);
   // Bayrak süsü: sarkan ip + üçgen bayraklar
   for (let x = 48; x < 148; x++) P(g, x, 6 + Math.round(Math.sin(((x - 48) / 100) * Math.PI) * 3), METAL);
   for (let i = 0; i < 12; i++) {
@@ -290,7 +290,6 @@ export function drawHobi(g, col, wallpaper) {
   R(g, 78, 100, 36, 10, or.m); R(g, 76, 102, 40, 6, or.m); dith(g, 78, 107, 36, 2, or.d);
   // Alt kapı (salona) ve paspas
   R(g, 79, 137, 34, 7, OUT); R(g, 80, 140, 32, 4, WOOD_D); R(g, 82, 138, 28, 2, '#c9a36b'); dith(g, 82, 138, 28, 2, '#a8864e');
-  sideDoor(g, 'right');
 }
 export function drawHobiDyn(g, st, drawing) {
   const k = ramp(st.desk ? '#ffe08a' : '#d6c08f'); // masa lambası
@@ -324,7 +323,7 @@ function nightstand(g, x, floorCol) {
 export function drawYatak(g, col, wallpaper) {
   wall(g, col, wallpaper);
   wainscot(g, shade(col.wall, -0.2), '#c9a36b');
-  floor(g, col.floor);
+  floor(g, col.floor, col.parquet);
   windowBox(g, 150, 8, 28, 26, '#141a3d');
   curtain(g, 145, '#e9d8f0', '#b39ddb'); curtain(g, 176, '#e9d8f0', '#b39ddb');
   R(g, 143, 2, 41, 4, OUT); R(g, 144, 3, 39, 1, '#7d746c');

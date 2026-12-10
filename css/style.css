@@ -810,3 +810,103 @@ body.viewer #partnerPill .pav { display: none; }
   .sharestep .tabs button { padding: 5px 10px; font-size: 13px; }
   .sharewrap { display: flex; flex-direction: column; }
 }
+
+/* ---------- Masa başı: satranç ve yapboz (açılır pencere yok; masanın üstü ekranı kaplar) ---------- */
+body.tabletop #bar, body.tabletop #help, body.tabletop #top, body.tabletop .prompt, body.tabletop .ratecard { display: none; }
+#tableLayer { position: fixed; inset: 0; z-index: 7; opacity: 0; transition: opacity .5s ease .3s; display: flex; padding: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) calc(var(--tbar, 110px) + max(10px, env(safe-area-inset-bottom)) + 10px) max(8px, env(safe-area-inset-left)); background: radial-gradient(ellipse at 50% 42%, rgba(26, 15, 7, .42), rgba(10, 6, 3, .9) 78%); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#tableLayer.on { opacity: 1; }
+#tableLayer:not(.on) { pointer-events: none; transition-delay: 0s; transition-duration: .3s; }
+.tstage { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.tablebar { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 16; display: flex; flex-direction: column; gap: 7px; align-items: center; background: rgba(18,15,9,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,246,216,.12); border-radius: 20px; padding: 8px 10px; width: min(96vw, 560px); }
+.tinfo { display: flex; gap: 8px; align-items: center; width: 100%; flex-wrap: wrap; }
+.tstatus { flex: 1 1 150px; min-width: 0; font-size: 13px; color: var(--ink); line-height: 1.3; }
+.tstatus.turn { color: var(--sun); }
+.tstatus.warn { color: #ffc93c; }
+.tstatus.ok { color: var(--ok); }
+.tacts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.tpill { font: inherit; font-size: 12px; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(255,246,216,.16); background: rgba(255,246,216,.07); color: var(--ink); white-space: nowrap; cursor: pointer; }
+.tpill.primary { background: var(--sun); color: #1a1608; border-color: transparent; font-weight: 700; }
+.tpill.armed { background: var(--rose); color: #1a0c10; border-color: transparent; font-weight: 700; }
+.tpill:disabled { opacity: .4; cursor: default; }
+.tablebar .cbtns button.tleave { width: auto; padding: 0 14px; display: flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: 600; background: rgba(255,246,216,.15); }
+.tablebar .tleave .icw { display: grid; }
+body.tabletop .chatpanel { bottom: calc(var(--tbar, 110px) + max(10px, env(safe-area-inset-bottom)) + 10px); }
+
+/* Satranç: tahta tuval, üstte partner, altta sen (alınan taşlar ve skor) */
+.tstage.chess::before { content: ''; position: absolute; inset: -30% -20% auto; height: 70%; background: radial-gradient(ellipse at 50% 0%, rgba(255, 214, 150, .12), transparent 70%); pointer-events: none; }
+.cwrap { position: relative; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.crow { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 13px; color: var(--ink); }
+.crow .cdot { width: 9px; height: 9px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.crow .cdot.w { background: #f4e6c8; } .crow .cdot.b { background: #3a281c; box-shadow: 0 0 0 1px rgba(255,246,216,.35); }
+.crow b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.crow .cnote { color: var(--dim); font-size: 12px; white-space: nowrap; }
+.crow .cnote.live { color: var(--ok); }
+.crow .ccap { height: 18px; image-rendering: pixelated; flex: none; }
+.crow .cadv { color: var(--dim); font-size: 12px; }
+.crow .cscore { margin-left: auto; color: var(--sun); font-size: 12px; white-space: nowrap; }
+.crow.turn b { color: var(--sun); }
+.cboard { display: block; image-rendering: pixelated; border-radius: 6px; box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); cursor: pointer; touch-action: none; }
+/* Yapboz masası */
+.tstage.puzzle::before { content: ''; position: absolute; inset: -10% -10% auto; height: 60%; background: radial-gradient(ellipse at 50% 0%, rgba(255, 214, 150, .12), transparent 70%); pointer-events: none; }
+.pzcanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.pzcanvas:active { cursor: grabbing; }
+.pztray { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; box-sizing: border-box; border: 2px dashed rgba(90, 60, 30, .45); border-radius: 4px; background: rgba(255, 248, 230, .55); color: #5a3d22; font: inherit; text-align: center; cursor: pointer; overflow: hidden; }
+.pztray:hover { background: rgba(255, 248, 230, .72); }
+.pztray b { font-size: 15px; }
+.pztray small { font-size: 12px; opacity: .8; max-width: 26ch; }
+.pztray .pzicon { display: grid; }
+.pztray .pzicon svg { width: 26px; height: 26px; }
+.pztray.has { padding: 0; border: 0; background: none; }
+.pztray.has img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pztray .pzchange { position: absolute; right: 6px; bottom: 6px; background: rgba(18, 15, 9, .78); color: #fff6d8; font-size: 12px; padding: 3px 9px; border-radius: 99px; }
+.pzchips { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; }
+.pzchips small { color: rgba(255, 246, 216, .85); font-size: 12px; margin-inline-start: 2px; }
+.pzchip { width: 38px; height: 38px; border-radius: 50%; border: 0; font: inherit; font-size: 14px; font-weight: 700; color: #fff3dc; background: radial-gradient(circle at 35% 30%, #c99060, #8a5530 70%); box-shadow: 0 3px 0 #4e2c1a, 0 6px 10px rgba(0, 0, 0, .35); cursor: pointer; }
+.pzchip.sel { background: radial-gradient(circle at 35% 30%, #ffe27a, #e0a028 70%); color: #3b2416; box-shadow: 0 3px 0 #8a5a12, 0 0 0 3px rgba(255, 226, 122, .35), 0 6px 12px rgba(0, 0, 0, .35); }
+.pzchip:active { transform: translateY(2px); box-shadow: 0 1px 0 #4e2c1a; }
+.pzpolas { position: absolute; transform: translateY(-50%); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; }
+.pzpolas::-webkit-scrollbar { display: none; }
+.pzpolarow { display: flex; gap: 10px; width: max-content; margin: 0 auto; padding: 4px 6px; }
+.pola { flex: none; height: var(--ph, 60px); aspect-ratio: .84; padding: 4px 4px 10px; box-sizing: border-box; border: 0; border-radius: 2px; background: #fff8ea; box-shadow: 0 4px 10px rgba(0, 0, 0, .4); transform: rotate(var(--r, 0deg)); cursor: pointer; transition: transform .15s; }
+.pola img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pola:hover { transform: rotate(0deg) translateY(-2px); }
+.pola.sel { outline: 3px solid #ffd447; }
+
+/* ---------- Masa başı mini oyunlar: XOX, Hafıza (hobi oyun masası), langırt ve bilardo (balkon) ---------- */
+.tstage.gametable::before, .tstage.foos::before, .tstage.pool::before { content: ''; position: absolute; inset: -10% -10% auto; height: 60%; background: radial-gradient(ellipse at 50% 0%, rgba(255, 214, 150, .12), transparent 70%); pointer-events: none; }
+.gtwrap { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.gtcap { min-height: 1.2em; font-size: 13px; color: var(--ink); opacity: .85; text-align: center; padding: 0 8px; }
+.gtcap:empty { display: none; }
+.gtboard, .gtfield, .gtbox { background: linear-gradient(180deg, #7a4a2c, #5a3420); border: 3px solid #24130a; box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 2px 0 rgba(255, 214, 150, .25); }
+.gtboard { padding: clamp(10px, 2.4vmin, 16px); border-radius: 16px; }
+.gtxox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: clamp(5px, 1.2vmin, 8px); width: min(80vw, 48vh, 340px); aspect-ratio: 1; }
+.gtcell { min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: #efd4a2; box-shadow: inset 0 -5px 0 #c99a62, inset 0 2px 0 #fff0cf; font: 700 clamp(34px, 10vmin, 72px)/1 'Pixelify Sans', system-ui, sans-serif; color: #3a2418; cursor: pointer; transition: transform .12s, background .2s; }
+.gtcell:not(:disabled):hover { background: #f7e2b8; transform: translateY(-2px); }
+.gtcell:disabled { cursor: default; opacity: 1; }
+.gtcell.x { color: #e0473f; }
+.gtcell.o { color: #3d6fd6; }
+.gtcell.win { background: #fcdf4b; box-shadow: inset 0 -5px 0 #d9a91f, 0 0 18px rgba(252, 223, 75, .55); }
+.gtmem { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(6px, 1.4vmin, 10px); width: min(88vw, 44vh, 400px); padding: clamp(10px, 2.4vmin, 16px); border-radius: 16px; background: radial-gradient(ellipse at 50% 30%, #3b7d5c, #24563f); border: 3px solid #24130a; box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 0 0 4px #5a3420; }
+.gtcard { aspect-ratio: 3 / 4; padding: 0; border: 0; background: none; perspective: 700px; cursor: pointer; }
+.gtcard:disabled { cursor: default; opacity: 1; }
+.gtcard .in { position: relative; display: block; width: 100%; height: 100%; transition: transform .38s cubic-bezier(.3, .7, .3, 1); transform-style: preserve-3d; }
+.gtcard.up .in { transform: rotateY(180deg); }
+.gtcard:not(:disabled):hover .in { transform: translateY(-3px); }
+.gtcard .f, .gtcard .b { position: absolute; inset: 0; border-radius: 8px; border: 2px solid #24130a; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: grid; place-items: center; }
+.gtcard .b { background: repeating-linear-gradient(45deg, #8a5232 0 5px, #7a4426 5px 10px); box-shadow: inset 0 0 0 3px #fcdf4b55; }
+.gtcard .f { transform: rotateY(180deg); color: #fff; box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); }
+.gtcard .f svg { width: 56%; height: 56%; }
+.gtcard.done .f { filter: saturate(.75) brightness(.92); }
+.gtpick { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.gtbox { width: min(40vw, 190px); padding: 16px 12px 14px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; font: inherit; color: #fff6d8; cursor: pointer; transition: transform .15s; }
+.gtbox:hover { transform: translateY(-3px); }
+.gtbox b { font-size: 18px; }
+.gtbox small { opacity: .75; }
+.gtart { display: grid; gap: 4px; width: 84px; height: 56px; margin-bottom: 6px; }
+.gtart.xox { grid-template-columns: repeat(3, 1fr); height: 28px; }
+.gtart.xox i { display: grid; place-items: center; background: #efd4a2; border-radius: 6px; font: 700 24px/1 'Pixelify Sans', sans-serif; font-style: normal; color: #e0473f; }
+.gtart.xox i:nth-child(2) { color: #3d6fd6; }
+.gtart.mem { grid-template-columns: repeat(4, 1fr); width: 64px; height: 36px; }
+.gtart.mem i { border-radius: 5px; border: 2px solid #24130a; }
+.gtfield { padding: clamp(8px, 2vmin, 14px); border-radius: 16px; }
+.gtfield canvas { display: block; border-radius: 6px; touch-action: none; }

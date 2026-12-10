@@ -76,4 +76,10 @@ export const sfx = {
   arrive: () => tone([523, 784], { dur: 0.14, gap: 0.09 }),        // partner geldi
   done: () => tone([659, 784, 988], { dur: 0.12, gap: 0.08 }),     // haftalık hedeften biri
   badge: () => tone([523, 659, 784, 1047], { dur: 0.16, gap: 0.09, vol: 0.055 }), // rozet
+  // Masa oyunları (satranç, yapboz): tahtaya konan taşın tok sesi, alma, şah, parçanın yerine oturması
+  wood: () => tone([196, 392], { dur: 0.06, gap: 0, vol: 0.07, type: 'sine' }),
+  take: () => tone([294, 147], { dur: 0.08, gap: 0.045, vol: 0.065 }),
+  check: () => tone([988, 740], { dur: 0.1, gap: 0.08, vol: 0.045 }),
+  lift: () => tone([523], { dur: 0.035, vol: 0.025, type: 'sine' }),
+  snap: () => tone([784, 1175], { dur: 0.07, gap: 0.035, vol: 0.045, type: 'sine' }),
 };

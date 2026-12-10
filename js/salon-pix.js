@@ -24,20 +24,45 @@ export function wainscot(g, cream = CREAM, trim = '#d9784f') {
   R(g, 0, 47, W, 1, t.l); R(g, 0, 48, W, 1, t.m); R(g, 0, 49, W, 1, t.d2); // süpürgelik
 }
 
-// ---------- Zemin: tek tek tahtalar ----------
-export function floor(g, base) {
+// ---------- Zemin: parke desenleri (oda boyasından seçilir: klasik, geniş tahta, balıksırtı, hasır) ----------
+export const PARQUETS = [['tahta', 'Klasik tahta'], ['genis', 'Geniş tahta'], ['balik', 'Balıksırtı'], ['hasir', 'Hasır parke']];
+export function floor(g, base, style = 'tahta') {
   const k = ramp(base), tones = [k.m, shade(base, 0.07), shade(base, -0.07)], r = rng(31);
-  for (let y = WALL, row = 0; y < H; y += 6, row++) {
-    const off = row % 2 ? 0 : 16;
-    for (let x = off - 32; x < W; x += 32) {
-      const tone = tones[(r() * 3) | 0];
-      R(g, x, y, 32, 6, tone);
-      R(g, x, y, 32, 1, k.l); // tahtanın üst kenarı ışık alır
-      grain(g, x + 2, y + 2, 28, 3, shade(tone, -0.06), (row * 13 + x) | 0, 2);
-      R(g, x, y, 1, 6, k.d2); // ek yeri
-      if (r() < 0.12) { const nx = x + 6 + ((r() * 20) | 0); P(g, nx, y + 3, k.d2); P(g, nx + 1, y + 3, k.d); } // budak
+  if (style === 'balik') {
+    // Balıksırtı: 8 piksel genişliğinde sütunlar, tahtalar sütundan sütuna ters yöne eğik; her tahta kendi tonunda
+    for (let x = 0; x < W; x++) {
+      const c = x >> 3, u = x & 7, slope = c % 2 ? 7 - u : u;
+      for (let y = WALL; y < H; y++) {
+        const v = y + slope, s = Math.floor(v / 5), tone = tones[((c * 7 + s * 13) ^ (s * 3)) % 3];
+        P(g, x, y, v % 5 === 0 ? k.d : u === 0 && c % 2 === 0 ? k.d2 : v % 5 === 1 ? shade(tone, 0.05) : tone);
+      }
     }
-    R(g, 0, y + 5, W, 1, k.d); // tahtalar arası çizgi
+  } else if (style === 'hasir') {
+    // Hasır parke: 12'lik kareler, her karede üç çıta; komşu karelerde yön değişir
+    for (let y = WALL, row = 0; y < H; y += 12, row++) for (let x = 0, col = 0; x < W; x += 12, col++) {
+      const tone = tones[(row * 5 + col * 3) % 3], across = (row + col) % 2 === 0;
+      R(g, x, y, 12, 12, tone);
+      for (let i = 0; i < 3; i++) {
+        if (across) { R(g, x, y + i * 4, 12, 1, k.l); R(g, x, y + i * 4 + 3, 12, 1, shade(tone, -0.1)); grain(g, x + 1, y + i * 4 + 1, 10, 2, shade(tone, -0.06), row * 31 + col * 7 + i, 2); }
+        else { R(g, x + i * 4, y, 1, 12, k.l); R(g, x + i * 4 + 3, y, 1, 12, shade(tone, -0.1)); }
+      }
+      R(g, x, y, 12, 1, k.d); R(g, x, y, 1, 12, k.d); // kare ek yerleri
+    }
+  } else {
+    // Tahta: klasik 32×6, geniş 48×9 (daha az ek yeri, daha belirgin damar)
+    const wide = style === 'genis', PL = wide ? 48 : 32, PH = wide ? 9 : 6;
+    for (let y = WALL, row = 0; y < H; y += PH, row++) {
+      const off = wide ? (row * 19) % PL : row % 2 ? 0 : 16;
+      for (let x = off - PL; x < W; x += PL) {
+        const tone = tones[(r() * 3) | 0];
+        R(g, x, y, PL, PH, tone);
+        R(g, x, y, PL, 1, k.l); // tahtanın üst kenarı ışık alır
+        grain(g, x + 2, y + 2, PL - 4, PH - 3, shade(tone, -0.06), (row * 13 + x) | 0, 2);
+        R(g, x, y, 1, PH, k.d2); // ek yeri
+        if (r() < 0.12) { const nx = x + 6 + ((r() * (PL - 12)) | 0); P(g, nx, y + (PH >> 1), k.d2); P(g, nx + 1, y + (PH >> 1), k.d); } // budak
+      }
+      R(g, 0, y + PH - 1, W, 1, k.d); // tahtalar arası çizgi
+    }
   }
   // Duvar dibinde gölge
   R(g, 0, WALL, W, 1, k.d2); dith(g, 0, WALL + 1, W, 1, k.d);
@@ -253,7 +278,7 @@ function wallFrame(g) {
 export function drawSalon(g, col, wallpaper) {
   wall(g, col, wallpaper);
   wainscot(g);
-  floor(g, col.floor);
+  floor(g, col.floor, col.parquet);
   windowFrame(g); curtain(g, 2); curtain(g, 32); rod(g);
   speaker(g, 62); speaker(g, 123); tv(g);
   tvUnit(g); recordCabinet(g);

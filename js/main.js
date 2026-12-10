@@ -20,12 +20,14 @@ import { createRate } from './features/rate.js';
 import { createDraw } from './features/draw.js';
 import { createCare } from './features/care.js';
 import { createGames } from './features/games.js';
+import { createTabletop } from './features/tabletop.js';
+import { createChess } from './features/chess.js';
+import { createPuzzle } from './features/puzzle.js';
 import { createDecorUI } from './features/decor-ui.js';
 import { createPip } from './features/pip.js';
 import { createChat } from './features/chat.js';
 import { createShare } from './features/share.js';
 import { createShowcase } from './features/showcase.js';
-import { createKitchen } from './features/kitchen.js';
 import { createSleep } from './features/sleep.js';
 import { trackActivity, track } from './features/metrics.js';
 import { createGoals } from './features/goals.js';
@@ -35,7 +37,7 @@ import { DONATE_URL } from './config.js';
 import { createWaiting } from './features/waiting.js';
 import { deleteAccountData } from './features/account.js';
 import { LEGAL, LEGAL_VERSION, legalById } from './legal.js';
-import { auth, db, get, ref, remove, update } from './fb.js';
+import { auth, db, get, ref, remove, runTransaction, update } from './fb.js';
 import { initI18n, t, lang, locale, langPicker } from './i18n.js';
 import { deleteUser, GoogleAuthProvider, reauthenticateWithPopup } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
@@ -353,18 +355,18 @@ async function enterWorld(rid, fresh = false) {
     onRel: (t) => { $('relChip').textContent = t; $('relChip').hidden = !t; },
     onFrame: null,
   };
-  let decor = null, care = null, kitchen = null, sleep = null;
+  let decor = null, care = null, sleep = null; // mutfak (kitchen.js) şimdilik kapalı
 
-  // Yatak odası: evde birlikte 100 saat (6000 dk) geçirince açılır. Sayaç live/{rid}/stats/minutes;
-  // ikiniz de açıksanız yalnızca ev sahibi sayar (süre iki kez sayılmasın). Yerelde ?yatak ile hemen açılır.
-  const BED_MIN = 6000;
-  let minutes = null;
-  const bedOpen = () => (minutes ?? 0) >= BED_MIN || (params.has('yatak') && location.hostname === 'localhost');
-  live.on('stats', (v) => {
-    const m = v?.minutes || 0;
-    if (minutes !== null && minutes < BED_MIN && m >= BED_MIN) toast(t('Yatak odası açıldı. Şömine odasının sol kapısından girebilirsiniz.'), 6000);
-    minutes = m;
-  });
+  // Yatak odası: oyuna ikinci kez girenden itibaren herkese açık. Giriş sayısı users/{uid}/visits (her açılışta bir artar).
+  // Bu sürümden önce evde vakit geçirmiş olanlar (sayaçta 5 dakikadan fazla) zaten birden çok kez girmiştir: hemen açılır.
+  // Sayaç live/{rid}/stats/minutes yine tutulur (ikiniz de açıksanız yalnızca ev sahibi sayar). Yerelde ?yatak ile hemen açılır.
+  let visits = 0;
+  const bedOpen = () => visits >= 2 || (params.has('yatak') && location.hostname === 'localhost');
+  get(live.ref('stats/minutes')).then((s) => runTransaction(ref(db, `users/${user.uid}/visits`), (v) => (typeof v === 'number' ? v + 1 : (s.val() || 0) > 5 ? 2 : 1)))
+    .then((r) => {
+      visits = r?.snapshot?.val() || 0;
+      if (visits === 2) toast(t('Yatak odası açıldı. Şömine odasının sol kapısından girebilirsiniz.'), 6000);
+    }).catch((e) => console.warn('giriş sayacı', e));
   const minuteTick = setInterval(() => {
     if (document.visibilityState === 'visible' && (!partnerP() || isHost())) live.stat('minutes');
   }, 60_000);
@@ -394,19 +396,19 @@ async function enterWorld(rid, fresh = false) {
     onFrame: () => { tv?.place(); ctx.onFrame?.(); },
     onSpot: (id, s) => spot(id, s),
     onSceneChange: (s) => { toast(t(SCENES[s].name), 1400); care?.visit(s); ctx.homeRadio?.enter(); },
-    hungerOf: (who) => kitchen?.hunger(who) ?? 100,
     sleepyOf: (who) => !!sleep?.sleepy(who),
     canEnter: (to) => to !== 'yatak' || bedOpen(),
-    onLocked: () => toast(t('Yatak odası, evde birlikte 100 saat geçirince açılır. Şu an: {h} saat', { h: Math.floor((minutes || 0) / 60) }), 4000),
+    onLocked: () => toast(t('Yatak odası, oyuna ikinci girişinde açılır.'), 4000),
     onTogether: () => { live.react('heart'); live.stat('together'); toast(t('Yan yanasınız')); },
     onToast: toast,
-    blockInput: () => !!document.querySelector('.modal:not([hidden])'),
+    blockInput: () => !!document.querySelector('.modal:not([hidden])') || document.body.classList.contains('tabletop'),
     onDecorSelect: (s) => decor?.onSelect(s),
     onDecorMove: (m) => decor?.onMove(m),
   });
   ctx.game = game;
 
   tv = createTV(ctx);
+  ctx.tv = tv;
   const spotify = createSpotify(ctx);
   ctx.spotify = spotify;
   const photos = createPhotos(ctx);
@@ -422,6 +424,11 @@ async function enterWorld(rid, fresh = false) {
   ctx.rate = createRate(); ctx.rate.start();
   const draw = createDraw(ctx);
   care = createCare(ctx);
+  // Masa başı oyunları (satranç, yapboz): açılır pencere yok, oyun masanın üstünde oynanır
+  const tabletop = createTabletop(ctx);
+  const chess = createChess(ctx, tabletop);
+  const puzzle = createPuzzle(ctx, tabletop);
+  Object.assign(ctx, { tabletop, chess, puzzle });
   const games = createGames(ctx);
   decor = createDecorUI(ctx);
   const pip = createPip(ctx);
@@ -434,7 +441,6 @@ async function enterWorld(rid, fresh = false) {
   Object.assign(ctx, { goals, push });
   const rawStat = live.stat;
   live.stat = (key, n) => { goals.did(key); track(key); return rawStat(key, n); };
-  kitchen = createKitchen(ctx);
   // Uyku ihtiyacı yalnızca yatak odası açıldıktan sonra; yatakta uzanınca dolar
   sleep = createSleep(ctx, { enabled: bedOpen, lying: () => game.me.scene === 'yatak' && game.me.seat >= 0 });
   beforeLogout = async () => { window.LoveRoomApp?.logout(); };
@@ -463,14 +469,14 @@ async function enterWorld(rid, fresh = false) {
       clock: () => life.openClock(),
       diary: () => life.openDiary(),
       foos: () => games.openFoos(),
-      cook: () => kitchen.open(),
-      fridge: () => kitchen.open(),
       home: () => game.goto('salon', 96, 120),
       pool: () => games.openPool(),
       flower: () => care.openFlower(),
       easel: () => draw.open(),
       booth: () => photos.openBooth(),
-      games: () => games.openHub(),
+      games: () => games.openTable(),
+      chess: () => chess.open(),
+      puzzle: () => puzzle.open(),
       wardrobe: () => {
         const b = openSheet({ title: t('Gardırop'), iconName: 'sofa' });
         b.append(
@@ -660,7 +666,7 @@ async function enterWorld(rid, fresh = false) {
   async function deleteEverything() {
     toast(t('Siliniyor…'), 8000);
     call.setPartner(null);
-    clearInterval(minuteTick); clearInterval(activityTick); kitchen.stop(); sleep.stop(); game.stop(); live.leave();
+    clearInterval(minuteTick); clearInterval(activityTick); sleep.stop(); game.stop(); live.leave();
     await deleteAccountData({ uid: user.uid, rid, room: room.data });
     try { await deleteUser(auth.currentUser); }
     catch (e) {
@@ -694,6 +700,8 @@ async function enterWorld(rid, fresh = false) {
       tile('book', 'Günlük', 'Şömine · kitaplık', () => life.openDiary()),
       tile('heart', 'Sürpriz mektup', 'Partnerine, seçtiğin gün', () => life.openDiary('surprise')),
       tile('clock', 'İlişki saati', 'Şömine', () => life.openClock()),
+      tile('chess', 'Satranç', 'Hobi · oyun köşesi', () => chess.open()),
+      tile('puzzle', 'Yapboz', 'Hobi · kendi fotoğrafınız', () => puzzle.open()),
       tile('game', 'Oyunlar', 'XOX · Hafıza · Langırt', () => games.openHub()),
       tile('paw', 'Evcil dostumuz', 'Kedi · köpek · tavşan', () => care.openPet()),
       tile('flower', 'Çiçeğimiz', 'Balkon', () => care.openFlower()),

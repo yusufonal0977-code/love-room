@@ -1,50 +1,120 @@
-// Mini oyunlar: XOX, Hafıza (kart eşleştirme) ve balkondaki langırt.
+// Mini oyunlar, hepsi masa başı modunda (açılır pencere yok): kişi masaya oturur ya da başına geçer, masanın üstü ekranı kaplar.
+// XOX ve Hafıza hobi köşesindeki alçak oyun masasında (iki minder), langırt ve bilardo balkonda ayakta oynanır.
 //
+// live/{rid}/games/pick = 'xox' | 'mem' (oyun masasında hangi kutu açık; ikisi de aynı oyunu görür)
 // live/{rid}/games/xox  = { b: '.........', x: uid (X olan), turn: uid, win: 'x'|'o'|'draw'|null, line }
 // live/{rid}/games/mem  = { deck: [16], open: [i], done: {i: uid}, turn, score: {uid: n} }
 // live/{rid}/games/foos = { ball: {x,y,vx,vy,t}, rods: {uid: y}, score: {uid: n}, run, host }
-import { h, icon, openSheet, toast } from '../ui.js';
-import { db, ref as dbRef, onValue, set, update, now } from '../fb.js';
-import { t, locale } from '../i18n.js';
+import { h, icon, openSheet, closeSheet, toast } from '../ui.js';
+import { onValue, set, update, now } from '../fb.js';
+import { t } from '../i18n.js';
+import { DECOR } from '../scenes.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const CARD_ICONS = ['heart', 'music', 'flower', 'paw', 'tv', 'book', 'jar', 'booth'];
 const CARD_COLS = ['#ff4f7b', '#1db954', '#4fbf6a', '#ffc93c', '#5b8def', '#c8874f', '#8fd0ff', '#ff7a59'];
+// Masaların dünyadaki yerleri (taşınabilir eşyalar: kaydırma payı eklenir)
+const GT = { scene: 'hobi', prop: 'gametable', focus: [76, 70, 40, 46], at: { x: 96, y: 118 }, group: 'gametable' };
+const FOOS = { scene: 'balkon', prop: 'foos', focus: [6, 92, 60, 44], at: { x: 36, y: 104 }, group: null };
+const POOL = { scene: 'balkon', prop: 'pool', focus: [64, 92, 66, 44], at: { x: 97, y: 104 }, group: null };
 
 export function createGames(ctx) {
   const { live, uid } = ctx;
-  let body = null, stopSub = null, foosLoop = null;
   const pu = () => ctx.partnerUid() || 'bot';
-  const close = () => { stopSub?.(); stopSub = null; cancelAnimationFrame(foosLoop); foosLoop = null; body = null; };
+  let switchGame = null; // oyun masası açıkken başka kutuya geçiş
+
+  /** Masaya geç: eşya taşındıysa odak ve duruş yeri de kayar. */
+  function enter(id, M, mount) {
+    const o = DECOR.moved?.[M.scene]?.[M.prop] || { dx: 0, dy: 0 };
+    ctx.tabletop.enter(id, { scene: M.scene, group: M.group, focus: [M.focus[0] + o.dx, M.focus[1] + o.dy, M.focus[2], M.focus[3]], at: { x: M.at.x + o.dx, y: M.at.y + o.dy }, mount });
+  }
+  /** Tuval oyunları için ahşap çerçeve: tuval sahneye sığacak kadar büyür, oranı korunur. */
+  function field(stage, cls, W, H) {
+    const cv = h('canvas', { width: W, height: H });
+    const cap = h('div', { class: 'gtcap' });
+    const frame = h('div', { class: 'gtfield ' + cls }, cv);
+    stage.append(h('div', { class: 'gtwrap' }, cap, frame));
+    const fit = () => {
+      const r = stage.getBoundingClientRect();
+      const k = Math.max(0.3, Math.min((r.width - 30) / W, (r.height - 34 - cap.offsetHeight) / H));
+      cv.style.width = Math.round(W * k) + 'px'; cv.style.height = Math.round(H * k) + 'px';
+    };
+    requestAnimationFrame(fit);
+    return { cv, cap, fit };
+  }
 
   function openHub() {
-    const b = openSheet({ title: 'Oyun masası', iconName: 'game', onClose: close });
-    b.append(
-      h('button', { class: 'tile', onclick: openXox }, h('b', {}, 'XOX'), h('small', {}, 'Klasik üçlü; sıra sizde.')),
-      h('button', { class: 'tile', onclick: openMem }, h('b', {}, 'Hafıza'), h('small', {}, 'Kartları eşleştir, en çok çifti bulan kazanır.')),
-      h('button', { class: 'tile', onclick: openFoos }, h('b', {}, 'Langırt'), h('small', {}, 'Balkondaki masada gerçek zamanlı maç (5 golde biter).')),
-      h('button', { class: 'tile', onclick: openPool }, h('b', {}, 'Bilardo'), h('small', {}, 'Klasik 8 top: biri düzleri, biri çizgilileri sokar; 8 en son. Partnerinle ya da botla.')),
-    );
+    const b = openSheet({ title: 'Oyun masası', iconName: 'game' });
+    const go = (fn) => () => { closeSheet(); fn(); };
+    b.append(...[
+      ctx.chess && h('button', { class: 'tile', onclick: go(() => ctx.chess.open()) }, h('b', {}, 'Satranç'), h('small', {}, 'Hobi köşesindeki satranç masasında ikiniz.')),
+      ctx.puzzle && h('button', { class: 'tile', onclick: go(() => ctx.puzzle.open()) }, h('b', {}, 'Yapboz'), h('small', {}, 'Kendi fotoğrafınızı hobi köşesindeki masada birlikte tamamlayın.')),
+      h('button', { class: 'tile', onclick: go(openXox) }, h('b', {}, 'XOX'), h('small', {}, 'Hobi köşesindeki oyun masasında, minderlerde karşılıklı.')),
+      h('button', { class: 'tile', onclick: go(openMem) }, h('b', {}, 'Hafıza'), h('small', {}, 'Kartları eşleştir, en çok çifti bulan kazanır.')),
+      h('button', { class: 'tile', onclick: go(openFoos) }, h('b', {}, 'Langırt'), h('small', {}, 'Balkondaki masada gerçek zamanlı maç (5 golde biter).')),
+      h('button', { class: 'tile', onclick: go(openPool) }, h('b', {}, 'Bilardo'), h('small', {}, 'Klasik 8 top: biri düzleri, biri çizgilileri sokar; 8 en son. Partnerinle ya da botla.')),
+    ].filter(Boolean));
+  }
+
+  // ---------- Oyun masası (hobi): kutu seçimi, XOX, Hafıza ----------
+  function openTable(pick) {
+    if (pick) set(live.ref('games/pick'), pick);
+    if (ctx.tabletop.active === 'gametable') { if (pick) switchGame?.(pick); return; }
+    enter('gametable', GT, mountTable);
+  }
+  const openXox = () => openTable('xox');
+  const openMem = () => openTable('mem');
+
+  function mountTable(stage, api) {
+    const box = h('div', { class: 'gtwrap' });
+    stage.append(box);
+    let which, stopGame = null;
+    const change = () => set(live.ref('games/pick'), null);
+    function show(w) {
+      if (w === which) return;
+      stopGame?.(); stopGame = null; which = w;
+      box.replaceChildren();
+      if (w === 'xox') stopGame = xox(box, api, change);
+      else if (w === 'mem') stopGame = mem(box, api, change);
+      else chooser();
+    }
+    function chooser() {
+      api.status(t('Masada iki oyun kutusu var. Hangisini açalım?'));
+      api.actions([]);
+      const choice = (id, name, sub) => h('button', { class: 'gtbox', onclick: () => set(live.ref('games/pick'), id) },
+        h('span', { class: 'gtart ' + id }, ...(id === 'xox' ? ['X', 'O', 'X'].map((c) => h('i', {}, c)) : [0, 1, 2, 3].map((i) => h('i', { style: { background: CARD_COLS[i * 2] } })))),
+        h('b', {}, name), h('small', {}, sub));
+      box.append(h('div', { class: 'gtpick' }, choice('xox', 'XOX', 'Üçünü yan yana diz'), choice('mem', 'Hafıza', 'Kartları eşleştir')));
+    }
+    const stopPick = onValue(live.ref('games/pick'), (s) => show(s.val() || null));
+    switchGame = (w) => show(w);
+    return { destroy() { stopPick(); stopGame?.(); switchGame = null; } };
   }
 
   // ---------- XOX ----------
-  function openXox() {
-    body = openSheet({ title: 'XOX', iconName: 'game', game: true, onClose: close });
-    const ref = live.ref('games/xox');
-    stopSub = onValue(ref, (s) => {
-      const g = s.val();
-      body.innerHTML = '';
-      if (!g) { body.append(h('button', { class: 'primary', onclick: () => newXox() }, 'Oyunu başlat')); return; }
+  function xox(box, api, change) {
+    let g = null;
+    const cells = [...Array(9)].map((_, i) => h('button', { class: 'gtcell', disabled: true, onclick: () => { if (g && g.turn === uid && !g.win && g.b[i] === '.') playXox(g, i); } }));
+    box.append(h('div', { class: 'gtboard' }, h('div', { class: 'gtxox' }, ...cells)));
+    return onValue(live.ref('games/xox'), (s) => {
+      g = s.val();
+      if (!g) {
+        cells.forEach((c) => { c.className = 'gtcell'; c.textContent = ''; c.disabled = true; });
+        api.status(t('Tahta boş. Başlayalım mı?'));
+        api.actions([{ label: 'Oyunu başlat', primary: true, onClick: () => newXox() }, { label: 'Oyunu değiştir', onClick: change }]);
+        return;
+      }
       const mark = (u) => (u === g.x ? 'X' : 'O');
       const myTurn = g.turn === uid && !g.win;
-      body.append(h('p', { class: 'center' }, g.win ? (g.win === 'draw' ? t('Berabere') : (g.win === 'x') === (g.x === uid) ? t('Kazandın') : t('{name} kazandı', { name: ctx.partnerName() })) : myTurn ? t('Sıra sende ({mark})', { mark: mark(uid) }) : t('{name} düşünüyor…', { name: ctx.partnerName() })));
-      const grid = h('div', { class: 'xox' });
-      [...g.b].forEach((c, i) => grid.append(h('button', {
-        class: (c === 'x' ? 'x' : c === 'o' ? 'o' : '') + (g.line?.includes?.(i) ? ' win' : ''),
-        disabled: !myTurn || c !== '.',
-        onclick: () => playXox(g, i),
-      }, c === '.' ? '' : c.toUpperCase())));
-      body.append(grid, h('button', { onclick: () => newXox(g) }, 'Yeni oyun'));
+      cells.forEach((c, i) => {
+        const v = g.b[i];
+        c.className = 'gtcell' + (v === 'x' ? ' x' : v === 'o' ? ' o' : '') + (g.line?.includes?.(i) ? ' win' : '');
+        c.textContent = v === '.' ? '' : v.toUpperCase();
+        c.disabled = !myTurn || v !== '.';
+      });
+      api.status(g.win ? (g.win === 'draw' ? t('Berabere') : (g.win === 'x') === (g.x === uid) ? t('Kazandın') : t('{name} kazandı', { name: ctx.partnerName() }))
+        : myTurn ? t('Sıra sende ({mark})', { mark: mark(uid) }) : t('{name} düşünüyor…', { name: ctx.partnerName() }), g.win ? 'ok' : myTurn ? 'turn' : '');
+      api.actions([{ label: 'Yeni oyun', primary: !!g.win, onClick: () => newXox(g) }, { label: 'Oyunu değiştir', onClick: change }]);
     });
   }
   function newXox(prev) {
@@ -62,31 +132,41 @@ export function createGames(ctx) {
   }
 
   // ---------- Hafıza ----------
-  function openMem() {
-    body = openSheet({ title: 'Hafıza', iconName: 'game', game: true, wide: true, onClose: close });
-    const ref = live.ref('games/mem');
-    stopSub = onValue(ref, (s) => {
-      const g = s.val();
-      body.innerHTML = '';
-      if (!g) { body.append(h('button', { class: 'primary', onclick: newMem }, 'Kartları dağıt')); return; }
-      const done = g.done || {}, open = g.open || [];
+  function mem(box, api, change) {
+    let g = null, dealt = '';
+    const cards = [...Array(16)].map((_, i) => {
+      const f = h('span', { class: 'f' });
+      const c = h('button', { class: 'gtcard', disabled: true, onclick: () => { if (g && canFlip(i)) flip(g, i); } }, h('span', { class: 'in' }, h('span', { class: 'b' }), f));
+      c._f = f;
+      return c;
+    });
+    const canFlip = (i) => { const open = g.open || []; return g.turn === uid && open.length < 2 && !open.includes(i) && !(g.done || {})[i] && Object.keys(g.done || {}).length < 16; };
+    box.append(h('div', { class: 'gtmem' }, ...cards));
+    return onValue(live.ref('games/mem'), (s) => {
+      g = s.val();
+      if (!g) {
+        cards.forEach((c) => { c.classList.remove('up', 'done'); c.disabled = true; });
+        api.status(t('Kartlar kutuda. Dağıtalım mı?'));
+        api.actions([{ label: 'Kartları dağıt', primary: true, onClick: newMem }, { label: 'Oyunu değiştir', onClick: change }]);
+        return;
+      }
+      const key = g.deck.join(',');
+      if (key !== dealt) { // yeni deste: kartların yüzlerini bir kez çiz
+        dealt = key;
+        cards.forEach((c, i) => { c._f.innerHTML = icon(CARD_ICONS[g.deck[i]]); c._f.style.background = CARD_COLS[g.deck[i]]; });
+      }
+      const done = g.done || {}, open = g.open || [], sc = g.score || {};
       const finished = Object.keys(done).length === 16;
-      const sc = g.score || {};
-      body.append(h('p', { class: 'center' }, finished
-        ? ((sc[uid] || 0) === (sc[pu()] || 0) ? t('Berabere') : (sc[uid] || 0) > (sc[pu()] || 0) ? t('Kazandın') : t('{name} kazandı', { name: ctx.partnerName() }))
-        : g.turn === uid ? t('Sıra sende: iki kart aç') : t('{name} oynuyor…', { name: ctx.partnerName() })),
-      h('p', { class: 'center small' }, `${ctx.myName()} ${sc[uid] || 0} · ${sc[pu()] || 0} ${ctx.partnerName()}`));
-      const grid = h('div', { class: 'mem' });
-      g.deck.forEach((c, i) => {
-        const up = done[i] || open.includes(i);
-        grid.append(h('button', {
-          class: up ? 'up' : '', style: up ? { background: CARD_COLS[c] } : {},
-          html: up ? icon(CARD_ICONS[c]) : '',
-          disabled: up || g.turn !== uid || open.length >= 2 || finished,
-          onclick: () => flip(g, i),
-        }));
+      cards.forEach((c, i) => {
+        c.classList.toggle('up', !!done[i] || open.includes(i));
+        c.classList.toggle('done', !!done[i]);
+        c.disabled = !canFlip(i);
       });
-      body.append(grid, h('button', { onclick: newMem }, 'Yeniden dağıt'));
+      const mine = sc[uid] || 0, theirs = sc[pu()] || 0;
+      const head = finished ? (mine === theirs ? t('Berabere') : mine > theirs ? t('Kazandın') : t('{name} kazandı', { name: ctx.partnerName() }))
+        : g.turn === uid ? t('Sıra sende: iki kart aç') : t('{name} oynuyor…', { name: ctx.partnerName() });
+      api.status(`${head} · ${ctx.myName()} ${mine} – ${theirs} ${ctx.partnerName()}`, finished ? 'ok' : g.turn === uid ? 'turn' : '');
+      api.actions([{ label: 'Yeniden dağıt', primary: finished, onClick: newMem }, { label: 'Oyunu değiştir', onClick: change }]);
     });
   }
   function newMem() {
@@ -108,20 +188,17 @@ export function createGames(ctx) {
     }, 900);
   }
 
-  // ---------- Langırt ----------
-  // Saha 400×240. İki oyuncu da masadaysa oda kurucusu solda oynar ve topu o simüle eder;
+// ---------- Langırt ----------
+  // Balkondaki masada ayakta oynanır. Saha 400×240. İki oyuncu da masadaysa oda kurucusu solda oynar ve topu o simüle eder;
   // partner masada değilse bu cihaz topu yönetir ve sağda bot oynar.
   // live/{rid}/games/foos/here/{uid} = son görülme (masada mı?), kick/{uid} = son vuruş zamanı
   const FW = 400, FH = 240, GOAL = [80, 160], BR = 6, KICK_MS = 260, WIN = 5;
   // Çubuk: x, adam sayısı, adam aralığı, merkez y aralığı, sahibi ('L' | 'R'), vuruş yönü
   const RODS = [[36, 1, 0, [70, 170], 'L', 1], [130, 3, 62, [72, 168], 'R', -1], [270, 3, 62, [72, 168], 'L', 1], [364, 1, 0, [70, 170], 'R', -1]];
-  function openFoos() {
-    body = openSheet({ title: 'Langırt', iconName: 'game', game: true, wide: true, onClose: close });
-    const canvas = h('canvas', { width: FW, height: FH, class: 'foos' });
-    const info = h('p', { class: 'center foos-score' });
-    const kickBtn = h('button', { class: 'primary foos-kick', onpointerdown: (e) => { e.preventDefault(); kick(); } }, 'Vur!');
-    const hint = h('p', { class: 'small center' });
-    body.append(info, canvas, h('div', { class: 'row' }, kickBtn, h('button', { onclick: () => newMatch() }, 'Yeni maç')), hint);
+  function openFoos() { enter('foos', FOOS, mountFoos); }
+  function mountFoos(stage, api) {
+    const { cv: canvas, cap: hint, fit } = field(stage, 'foos', FW, FH);
+    let alive = true, foosLoop = 0;
     const g = canvas.getContext('2d');
     let st = null, myY = FH / 2, sentY = -1, lastSend = 0, lastBall = 0, lastHere = 0, myKick = 0, botY = FH / 2, botKick = 0, flash = null, mode = '';
     let ball = { x: 200, y: 120, vx: 0, vy: 0, go: 0 };
@@ -133,7 +210,7 @@ export function createGames(ctx) {
       return { duo, auth: meLeft, L: meLeft ? uid : opp, R: meLeft ? opp : uid, opp, meLeft };
     };
     const goals = (x) => Object.values(x?.score || {}).reduce((a, v) => a + v, 0);
-    stopSub = onValue(live.ref('games/foos'), (s) => {
+    let stopSub = onValue(live.ref('games/foos'), (s) => {
       const prev = st;
       st = s.val();
       if (!roles().auth && st?.ball) {
@@ -296,16 +373,18 @@ export function createGames(ctx) {
         big(w === uid ? t('Kazandın') : t('{name} kazandı', { name: nameOf(w) }), '#fcdf4b');
       } else if (flash && performance.now() < flash.until) big(flash.text, '#fcdf4b');
       else if (ball.go && now() < ball.go) big(String(Math.ceil((ball.go - now()) / 450)));
-      info.textContent = `${nameOf(R.L)} ${sc[R.L] || 0} – ${sc[R.R] || 0} ${nameOf(R.R)}`;
+      api.status(`${nameOf(R.L)} ${sc[R.L] || 0} – ${sc[R.R] || 0} ${nameOf(R.R)}`, st && st.run === false ? 'ok' : '');
     }
     tick();
     // Topu bu cihaz yönetiyorsa ve süren maç yoksa başlat
     setTimeout(() => {
-      if (!body) return;
+      if (!alive) return;
       const R = roles();
       if (R.opp === 'bot') toast(t('Partnerin masada değil; bota karşı oynuyorsun'));
       if (R.auth && (!st?.run || !st?.ball)) newMatch();
     }, 500);
+    api.actions([{ label: 'Yeni maç', onClick: () => newMatch() }]);
+    return { resize: fit, destroy() { alive = false; stopSub(); cancelAnimationFrame(foosLoop); } };
   }
 
   // ---------- Bilardo (klasik 8 top) ----------
@@ -390,18 +469,12 @@ export function createGames(ctx) {
     const end = balls.map((b) => [Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10, b.in ? 1 : 0]);
     return { end, potted, frames, first };
   }
-  function openPool(opts) {
+  function openPool() { enter('pool', POOL, mountPool); }
+  function mountPool(stage, api) {
     const admin = false; // admin odasındaki ortak masa kaldırıldı (v0.60); masa yalnızca evde
     const poolRef = live.ref('games/pool');
-    body = openSheet({ title: 'Bilardo', iconName: 'game', game: true, wide: true, onClose: close });
-    const canvas = h('canvas', { width: PW, height: PH, class: 'foos pool' });
-    const info = h('p', { class: 'center foos-score' }), hint = h('p', { class: 'small center' });
-    const joinBtn = h('button', { class: 'primary', hidden: true, onclick: () => update(poolRef, { opp: uid, [`names/${uid}`]: ctx.myName() }) }, 'Oyuna katıl');
-    const botBtn = h('button', { hidden: true, onclick: () => update(poolRef, { opp: 'bot' }) }, 'Bota karşı');
-    body.append(info, canvas, h('div', { class: 'row' }, joinBtn, botBtn, h('button', { onclick: () => {
-      if (admin && st?.opp && !st.over && st.host !== uid && st.opp !== uid && !confirm(t('Masada oyun sürüyor. Sıfırlansın mı?'))) return;
-      newGame();
-    } }, 'Yeni oyun')), hint);
+    const { cv: canvas, cap: info, fit } = field(stage, 'pool', PW, PH);
+    let alive = true;
     const g = canvas.getContext('2d');
     let st = null, anim = null, aim = null, lastShot = 0, raf = 0, botTimer = null;
     // Partner çevrimiçiyse onunla, değilse bota karşı (bot hamlelerini bu cihaz yapar)
@@ -420,7 +493,7 @@ export function createGames(ctx) {
       if (!st || st.over || st.turn !== 'bot' || st.shot || st.host !== uid) return; // botu masayı açan cihaz oynatır
       botTimer = setTimeout(() => { if (st && st.turn === 'bot' && !st.shot) { const b = botShot(st.balls, st.grp?.bot); shoot('bot', b.a, b.p); } }, 1300);
     }
-    stopSub = onValue(poolRef, (s) => {
+    let stopSub = onValue(poolRef, (s) => {
       st = s.val();
       if (!st) return;
       // Eski kayıt ya da (çift masasında) partner geldi/gitti: yeni oyun
@@ -488,20 +561,20 @@ export function createGames(ctx) {
         g.strokeStyle = '#e0b25a'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - (dx / d) * (12 + Math.min(d, 120) * 0.4), cy - (dy / d) * (12 + Math.min(d, 120) * 0.4)); g.lineTo(cx - (dx / d) * 150, cy - (dy / d) * 150); g.stroke(); g.lineWidth = 1;
       }
       const A = st.host, o = st.opp, grp = st.grp || {};
-      joinBtn.hidden = !(admin && !o && A !== uid);
-      botBtn.hidden = !(admin && !o && A === uid);
       const label = (u) => (grp[u] ? `${t(grp[u] === 'solid' ? 'Düzler' : 'Çizgililer')}, ${t('kalan {n}', { n: groupLeft(st.balls, grp[u]) })}` : '');
       info.textContent = `${nameOf(A)}${grp[A] ? ' (' + label(A) + ')' : ''}  –  ${o ? nameOf(o) + (grp[o] ? ' (' + label(o) + ')' : '') : '…'}`;
-      hint.textContent = !o ? t(A === uid ? 'Rakip bekleniyor: başka bir admin "Oyuna katıl" diyebilir ya da bota karşı oyna.' : '{name} masayı açtı, rakip bekliyor.', { name: nameOf(A) })
+      api.status(!o ? t(A === uid ? 'Rakip bekleniyor: başka bir admin "Oyuna katıl" diyebilir ya da bota karşı oyna.' : '{name} masayı açtı, rakip bekliyor.', { name: nameOf(A) })
         : st.over ? (st.win === uid ? t('Kazandın') : t('{name} kazandı', { name: nameOf(st.win) }))
         : myTurn() ? (grp[uid] ? t('Sıra sende ({group}): beyaz toptan geriye çek ve bırak.', { group: t(grp[uid] === 'solid' ? 'Düzler' : 'Çizgililer') }) : t('Açık masa: ilk sokan grubunu seçer') + ' · ' + t('Sıra sende: parmağını/fareni beyaz toptan geriye çek ve bırak. Ne kadar çekersen o kadar sert.'))
-        : t('{name} nişan alıyor…', { name: nameOf(st.turn) });
+        : t('{name} nişan alıyor…', { name: nameOf(st.turn) }), myTurn() ? 'turn' : st.over ? 'ok' : '');
     }
     draw();
     const oldStop = stopSub;
     stopSub = () => { oldStop(); cancelAnimationFrame(raf); clearTimeout(botTimer); };
-    setTimeout(() => { if (body && !st) newGame(); if (body && !admin && !duo()) toast(t('Partnerin çevrimiçi değil; bota karşı oynuyorsun')); }, 600);
+    setTimeout(() => { if (alive && !st) newGame(); if (alive && !admin && !duo()) toast(t('Partnerin çevrimiçi değil; bota karşı oynuyorsun')); }, 600);
+    api.actions([{ label: 'Yeni oyun', onClick: () => newGame() }]);
+    return { resize: fit, destroy() { alive = false; stopSub(); } };
   }
 
-  return { openHub, openXox, openMem, openFoos, openPool };
+  return { openHub, openXox, openMem, openFoos, openPool, openTable };
 }

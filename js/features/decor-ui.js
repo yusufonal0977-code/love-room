@@ -6,7 +6,18 @@ import { push, remove, set } from '../fb.js';
 import { DECOR, SCENES, WALL, H, bump, repaint } from '../scenes.js';
 import { CATALOG, THEMES, MOTIFS } from '../decor.js';
 import { FIREPLACES, MANTELS, fireplaceThumb } from '../semine.js';
+import { PARQUETS, floor as drawFloor } from '../salon-pix.js';
 import { t } from '../i18n.js';
+
+const PARQUET_ROOMS = ['salon', 'somine', 'hobi', 'yatak'];
+/** Parke önizlemesi: deseni tam boy çizip ortasından bir parça kırpar. */
+function parquetThumb(base, style) {
+  const full = h('canvas', { width: 192, height: 144 });
+  drawFloor(full.getContext('2d'), base, style);
+  const c = h('canvas', { width: 40, height: 40 });
+  c.getContext('2d').drawImage(full, 76, 64, 40, 40, 0, 0, 40, 40);
+  return c;
+}
 
 export function createDecorUI(ctx) {
   const { live, game } = ctx;
@@ -80,6 +91,12 @@ export function createDecorUI(ctx) {
       outdoor ? pick('Karo 2', 'accent') : null,
     ));
     if (!outdoor) body.append(h('small', {}, 'Duvar kâğıdı deseni'), h('div', { class: 'row wrap' }, ...MOTIFS.map(([m, name]) => h('button', { class: cur.motif === m ? 'sel' : '', onclick: () => { save({ motif: m }); open('paint'); } }, name))));
+    // Ahşap zeminli odalarda parke deseni (rengi yukarıdaki Zemin rengi belirler)
+    if (PARQUET_ROOMS.includes(sc.id)) {
+      const cur_p = cur.parquet || 'tahta';
+      body.append(h('small', {}, 'Parke'), h('div', { class: 'shop' }, ...PARQUETS.map(([id, name]) => h('button', { class: `shopitem${cur_p === id ? ' sel' : ''}`, onclick: () => { save({ parquet: id }); open('paint'); } },
+        Object.assign(parquetThumb(cur.floor, id), { className: 'itemprev' }), h('span', {}, name)))));
+    }
     // Şömine odasında: şömine modeli ve raf süsü seçimi (ortak kaydedilir, iki kişide de görünür)
     if (sc.id === 'somine') {
       const fp = cur.fireplace || 'ahsap', mantel = cur.mantel || 'none';

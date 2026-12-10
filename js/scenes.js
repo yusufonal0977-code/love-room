@@ -7,6 +7,7 @@ import { R, shade } from './art.js';
 import { C, CATALOG, plant } from './decor.js';
 import { drawSomine, drawSomineClock, armchair as pixArmchair, drawBalkon, drawCity, railing, lightChain, candleTable, foosball, poolTable as pixPool, flower as pixFlower, drawHobi, drawHobiDyn, gameTable, drawYatak, drawYatakDyn, blanket as pixBlanket, drawMutfak, drawMutfakDyn, kitchenTable } from './rooms-pix.js';
 import { drawSalon, drawSalonDyn, sofaBack, lamp as pixLamp, jarTable, plant as pixPlant } from './salon-pix.js';
+import { chessTable, chessChairN, chessChairS, puzzleTable, puzzleSeats, gameCushions } from './tables-pix.js';
 
 export const W = 192, H = 144, WALL = 50;
 
@@ -22,6 +23,8 @@ export const DECOR = {
   tvOn: false, // TV'de film/ekran var mı
   flower: { stage: 0, wilt: false },
   pet: { species: 'cat', color: '#1f1c24', acc: 'none', food: 80, love: 80, play: 80, clean: 80 }, // varsayılan: siyah kedi Pascal
+  chess: null, // { board, myTurn }: şömine önündeki satranç masasında süren oyun (chess.js)
+  puzzle: null, // { canvas, thumb, left }: hobi köşesindeki yapboz masası (puzzle.js)
 };
 export const bump = () => DECOR.v++;
 
@@ -229,7 +232,9 @@ const somine = makeScene({
     { id: 'clock', x: 133, y: 60, hit: [122, 12, 22, 28], label: () => 'İlişki saatimiz' },
     { id: 'diary', x: 17, y: 72, hit: [2, 16, 30, 50], label: () => 'Günlüğümüz' },
   ],
-  seats: [{ x: 163, y: 80, group: 'armchair', prop: 'armchair' }],
+  seats: [
+    { x: 163, y: 80, group: 'armchair', prop: 'armchair' },
+  ],
   frames: [
     { id: 'somine1', x: 41, y: 15, w: 20, h: 14, outer: [38, 12, 26, 20] },
     { id: 'somine2', x: 151, y: 13, w: 18, h: 16, outer: [148, 10, 24, 22] },
@@ -319,6 +324,8 @@ function drawFlower(g, x, y, t) {
   }
 }
 
+const PUZZLE_DX = 1, PUZZLE_DY = 10, CHESS_DX = 56;
+const shifted = (g, dx, dy, fn) => { g.save(); g.translate(dx, dy); fn(); g.restore(); };
 /** Hobi köşesi: gardırop (karakter), şövale (birlikte çizim), fotoğraf kabini, çalışma masası, oyun masası. */
 const hobi = makeScene({
   id: 'hobi',
@@ -327,14 +334,22 @@ const hobi = makeScene({
   draw(g, col) { drawHobi(g, col, wallpaper); },
   dyn(g, { st }) { drawHobiDyn(g, st, DECOR.drawing); },
   props: [
+    { id: 'gamecushions', follow: 'gametable', y: 96, draw(g) { gameCushions(g); } },
     { id: 'gametable', movable: true, y: 110, hit: [80, 90, 32, 22], block: [82, 102, 28, 8], draw(g) { gameTable(g); } },
-    { id: 'plantR', movable: true, y: 130, hit: [166, 96, 22, 36], block: [168, 124, 16, 6], draw(g) { pixPlant(g, 176, 130); } },
-    { id: 'plantL', movable: true, y: 128, hit: [8, 102, 20, 28], block: [10, 122, 16, 6], draw(g) { pixPlant(g, 18, 128, true); } },
+    { id: 'plantR', movable: true, y: 142, hit: [162, 116, 20, 28], block: [164, 136, 16, 6], draw(g) { pixPlant(g, 172, 142, true); } },
+    { id: 'plantL', movable: true, y: 142, hit: [10, 116, 20, 28], block: [12, 136, 16, 6], draw(g) { pixPlant(g, 20, 142, true); } },
+    // Oda simetrik: ortada halı ve oyun masası, solda yapboz masası (arkasında iki puf), sağda satranç masası
+    // (kuzeydeki oturan masanın arkasında, güneydeki önünde sırtı bize dönük). Çizimler tables-pix.js'teki yerlerinden kaydırılır.
+    { id: 'puzzleseats', y: 105, draw(g) { shifted(g, PUZZLE_DX, PUZZLE_DY, () => puzzleSeats(g)); } },
+    { id: 'puzzletable', y: 113, draw(g) { shifted(g, PUZZLE_DX, PUZZLE_DY, () => puzzleTable(g, DECOR.puzzle)); } },
+    { id: 'chesschairN', y: 100, draw(g) { shifted(g, CHESS_DX, 0, () => chessChairN(g)); } },
+    { id: 'chesstable', y: 117, draw(g) { shifted(g, CHESS_DX, 0, () => chessTable(g, DECOR.chess)); } },
+    { id: 'chesschairS', y: 137, draw(g) { shifted(g, CHESS_DX, 0, () => chessChairS(g)); } },
   ],
-  blocks: [[0, 0, W, 54], [4, 54, 38, 12], [56, 54, 36, 12], [90, 54, 44, 10], [140, 54, 48, 14]],
+  blocks: [[0, 0, W, 54], [4, 54, 38, 12], [56, 54, 36, 12], [90, 54, 44, 10], [140, 54, 48, 14], [17, 86, 46, 26], [141, 98, 22, 20], [146, 130, 12, 8]],
   doors: [
     { x: 82, y: 134, w: 28, h: 6, to: 'salon', spawn: { x: 171, y: 64, dir: 'down' } },
-    { x: 182, y: 84, w: 6, h: 26, to: 'mutfak', spawn: { x: 16, y: 100, dir: 'right' } },
+    // Mutfak kapısı şimdilik kapalı (mutfak oyundan kaldırıldı); geri gelince: { x: 182, y: 84, w: 6, h: 26, to: 'mutfak', spawn: { x: 16, y: 100, dir: 'right' } }
   ],
   spots: [
     { id: 'wardrobe', x: 24, y: 70, hit: [4, 10, 38, 56], label: () => 'Gardırop · dekor dolabı' },
@@ -342,12 +357,19 @@ const hobi = makeScene({
     { id: 'easel', x: 70, y: 70, hit: [56, 24, 34, 42], label: () => 'Birlikte çiz' },
     { id: 'booth', x: 160, y: 72, hit: [140, 4, 48, 64], label: () => 'Fotoğraf kabini' },
     { id: 'games', prop: 'gametable', x: 96, y: 118, hit: [80, 90, 32, 22], label: () => 'Oyun masası' },
+    { id: 'puzzle', x: 40, y: 118, hit: [15, 72, 52, 44], label: () => 'Yapboz' },
+    { id: 'chess', x: 132, y: 114, hit: [140, 76, 26, 64], label: () => 'Satranç' },
   ],
-  seats: [],
+  seats: [
+    { x: 31, y: 100, group: 'puzzle', stand: { x: 11, y: 104 } }, { x: 49, y: 100, group: 'puzzle', stand: { x: 69, y: 104 } },
+    { x: 88, y: 97, group: 'gametable', prop: 'gametable', stand: { x: 74, y: 108 } }, { x: 104, y: 97, group: 'gametable', prop: 'gametable', stand: { x: 118, y: 108 } },
+    { x: 152, y: 99, group: 'chess', stand: { x: 132, y: 104 } },
+    { x: 152, y: 135, pose: 'back', group: 'chess', stand: { x: 134, y: 134 } },
+  ],
   lights: ({ st }) => [st.desk && { x: 109, y: 36, r: 52, a: 0.9, color: '255,200,120' }, { x: 174, y: 30, r: 30, a: 0.7, color: '255,220,150' }],
 });
 
-/** Yatak odası: birlikte 100 saat geçirince açılır (main.js). Çift kişilik yatak, iki komidin ve gece lambaları;
+/** Yatak odası: oyuna ikinci girişten itibaren açılır (main.js). Çift kişilik yatak, iki komidin ve gece lambaları;
  *  ışık hep loş. Yatağa uzanan karakterin yalnızca başı yastıkta görünür, yorgan üstünü örter (AFK / uyku). Sağ kapı → şömine odası. */
 const nightstand = (g, x) => {
   R(g, x, 50, 20, 14, C.woodD); R(g, x + 1, 50, 18, 2, C.woodL); R(g, x + 2, 54, 16, 4, C.wood); R(g, x + 9, 55, 2, 1, C.gold);
@@ -380,7 +402,7 @@ const yatak = makeScene({
   ],
 });
 
-/** Mutfak: tezgah, ocak (birlikte yemek yapma), buzdolabı, lavabo ve iki kişilik yemek masası. Sol kapı → hobi köşesi. */
+/** Mutfak (ŞİMDİLİK KAPALI: SCENES'te yok, hobi köşesinde kapısı yok; kitchen.js bağlı değil): tezgah, ocak (birlikte yemek yapma), buzdolabı, lavabo ve iki kişilik yemek masası. Sol kapı → hobi köşesi. */
 const mutfak = makeScene({
   id: 'mutfak',
   name: 'Mutfak',
@@ -402,7 +424,8 @@ const mutfak = makeScene({
   lights: () => [{ x: 113, y: 40, r: 40, a: 0.6, color: '255,210,150' }, { x: 20, y: 18, r: 28, a: 0.5, color: '200,220,255' }],
 });
 
-export const SCENES = { salon, somine, balkon, hobi, yatak, mutfak };
+export const SCENES = { salon, somine, balkon, hobi, yatak }; // mutfak şimdilik kapalı
+export const CLOSED_SCENES = { mutfak };
 export const DEFAULT_STATE = { lamp: true, tv: false, fire: true, lights: true, desk: true, bedlamp: true };
 
 // ---------- Yerleşim (taşınan eşyalar + dekor dahil) ----------
@@ -412,7 +435,8 @@ export function layout(sc) {
   if (sc._v === DECOR.v) return sc._lay;
   const moved = DECOR.moved[sc.id] || {};
   const off = (id) => (id && moved[id]) || { dx: 0, dy: 0 };
-  const props = sc.props.map((p) => { const o = off(p.id); return { ...p, dx: o.dx, dy: o.dy, sortY: p.y + o.dy, hit: p.hit && shift(p.hit, o.dx, o.dy) }; });
+  // follow: başka bir eşyayla birlikte kayar (oyun masasının minderleri)
+  const props = sc.props.map((p) => { const o = off(p.follow || p.id); return { ...p, dx: o.dx, dy: o.dy, sortY: p.y + o.dy, hit: p.hit && shift(p.hit, o.dx, o.dy) }; });
   const items = Object.entries(DECOR.items[sc.id] || {}).map(([key, it]) => (CATALOG[it.type] ? { key, ...it, c: CATALOG[it.type] } : null)).filter(Boolean);
   const blocks = [...sc.blocks];
   props.forEach((p) => p.block && blocks.push(shift(p.block, p.dx, p.dy)));
@@ -425,7 +449,7 @@ export function layout(sc) {
       draw: (g) => frame(g, ...f.outer, (x, y, w, h) => sc.frameArt[f.id](g, x, y, w, h)) });
     spots.push({ id: 'frame', frame: f.id, x: f.x + f.w / 2 + o.dx, y: 60, hit: shift(f.outer, o.dx, o.dy), label: () => (DECOR.frames[f.id] ? 'Fotoğrafa bak' : 'Fotoğraf koy') });
   });
-  const seats = sc.seats.map((s) => { const o = off(s.prop); return { ...s, x: s.x + o.dx, y: s.y + o.dy }; });
+  const seats = sc.seats.map((s) => { const o = off(s.prop); return { ...s, x: s.x + o.dx, y: s.y + o.dy, stand: s.stand && { x: s.stand.x + o.dx, y: s.stand.y + o.dy } }; });
   items.forEach((it) => {
     if (!it.c.seat) return;
     const group = 'item:' + it.key;

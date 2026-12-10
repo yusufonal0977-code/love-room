@@ -41,11 +41,13 @@ export function createGame(opts) {
   // ---------- Yerleşim: tam ekran + takip eden kamera ----------
   let scale = 4, targetScale = 4, cine = false, zoom = localStorage.getItem('lr.zoom') || 'cover';
   const TV = [73, 13, 46, 26]; // salondaki TV ekranı: sinema modunda kamera buraya yaklaşır
+  let focus = null; // masa başı (satranç, yapboz): kamera bu dünya dikdörtgenine yaklaşır [x, y, w, h]
   const cam = { x: 0, y: 0, snap: true };
   const setSize = () => { stage.style.width = W * scale + 'px'; stage.style.height = H * scale + 'px'; };
   function fit() {
     const vw = innerWidth, vh = innerHeight;
     if (cine) { targetScale = Math.min((vw * 0.74) / TV[2], ((vh - 170) * 0.58) / TV[3]); return; } // TV yakın, oda da görünür
+    if (focus) { targetScale = Math.min((vw * 0.92) / focus[2], (vh * 0.8) / focus[3], 26); return; }
     const contain = Math.min(vw / W, vh / H), cover = Math.max(vw / W, vh / H);
     // Yatay ekranda oda neredeyse tamamen görünür (az kırpma); dikey telefonda oda ekranı doldurur, kamera seni takip eder.
     // Yatay telefonda alt çubuk yanlara taşınır (style.css): alttan çubuk payı ayırmaya gerek yok
@@ -65,13 +67,13 @@ export function createGame(opts) {
     }
     const vw = innerWidth, vh = innerHeight, sw = W * scale, sh = H * scale;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const focusX = cine ? TV[0] + TV[2] / 2 : Math.round(me.x);
+    const focusX = cine ? TV[0] + TV[2] / 2 : focus ? focus[0] + focus[2] / 2 : Math.round(me.x);
     const tx = sw <= vw ? (vw - sw) / 2 : clamp(vw / 2 - focusX * scale, vw - sw, 0);
     // Kanepede TV'ye dönük oturunca kamera TV'yi de gösterecek şekilde yukarı kayar
-    const focusY = cine ? TV[1] + TV[3] / 2 : seatOf(me)?.pose === 'back' ? 64 : Math.round(me.y) - 24;
+    const focusY = cine ? TV[1] + TV[3] / 2 : focus ? focus[1] + focus[3] / 2 : seatOf(me)?.pose === 'back' ? 64 : Math.round(me.y) - 24;
     const ty = sh <= vh ? (vh - sh) / 2 : clamp((cine ? (vh - 80) / 2 : vh / 2) - focusY * scale, vh - sh, 0);
     // Yürürken kamera karaktere kilitli (aynı tam piksel adımlarıyla kayar); durunca/geçişlerde yumuşak
-    const k = cam.snap || (me.moving && !cine && scale === targetScale) ? 1 : Math.min(1, dt * 4);
+    const k = cam.snap || (me.moving && !cine && !focus && scale === targetScale) ? 1 : Math.min(1, dt * 4);
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.snap = false;
     stage.style.transform = `translate(${Math.round(cam.x)}px, ${Math.round(cam.y)}px)`;
   }
@@ -198,8 +200,8 @@ export function createGame(opts) {
   }
   function standUp() {
     if (me.seat < 0) return;
-    const group = lay().seats[me.seat]?.group;
-    const sp = lay().spots.find((s) => s.id === 'sit' && s.group === group);
+    const seat = lay().seats[me.seat], group = seat?.group;
+    const sp = seat?.stand || lay().spots.find((s) => s.id === 'sit' && s.group === group); // masalarda kalkınca sandalyenin yanına
     me.seat = -1;
     if (sp) { me.x = sp.x; me.y = sp.y; }
     changed();
@@ -821,7 +823,16 @@ export function createGame(opts) {
     /** Sinema modu: kamera odadaki TV'ye yakınlaşır, oda görünmeye devam eder. */
     setCinema(on) { cine = !!on; fit(); },
     get cinema() { return cine; },
+    /** Masa başı: kamera verilen dünya dikdörtgenine yumuşakça yaklaşır; null ile geri çekilir. */
+    setFocus(rect) { focus = rect || null; fit(); },
     sit: (group) => sitDown(group),
+    stand: () => standUp(),
+    /** Kişinin oturduğu yerin grubu (ör. 'chess'); oturmuyorsa null. */
+    seatGroup(who = 'me') {
+      const p = who === 'me' ? me : partner;
+      if (who === 'partner' && !partner.shown) return null;
+      return seatOf(p)?.group || null;
+    },
     /** Küçük pencere modunda döngüyü o pencerenin karesine bağlar (ana sekme arka planda kalsa da çizsin). */
     setRaf(fn) { raf = fn || ((f) => requestAnimationFrame(f)); gen++; raf(loop(gen)); },
     stop() { running = false; },

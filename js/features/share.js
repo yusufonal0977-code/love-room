@@ -19,9 +19,9 @@ const TEMPLATES = {
 };
 const FORMATS = { story: [1080, 1920], square: [1080, 1080] };
 // #MyLoveRoom akımı: her kartta ve açıklamada akım etiketi + Eclip'in Instagram hesapları (Türkçe kullanıcıya TR hesabı).
-const TREND = '#MyLoveRoom';
-const IG = lang === 'tr' ? '@eclipdevtr' : '@eclipdev';
-const IG_ALL = '@eclipdevtr @eclipdev';
+export const TREND = '#MyLoveRoom';
+export const IG = lang === 'tr' ? '@eclipdevtr' : '@eclipdev';
+export const IG_ALL = '@eclipdevtr @eclipdev';
 const FONT = "'Pixelify Sans', 'Tajawal', system-ui, sans-serif";
 
 export function createShare(ctx) {
