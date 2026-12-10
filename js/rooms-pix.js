@@ -290,6 +290,7 @@ export function drawHobi(g, col, wallpaper) {
   R(g, 78, 100, 36, 10, or.m); R(g, 76, 102, 40, 6, or.m); dith(g, 78, 107, 36, 2, or.d);
   // Alt kapı (salona) ve paspas
   R(g, 79, 137, 34, 7, OUT); R(g, 80, 140, 32, 4, WOOD_D); R(g, 82, 138, 28, 2, '#c9a36b'); dith(g, 82, 138, 28, 2, '#a8864e');
+  sideDoor(g, 'right');
 }
 export function drawHobiDyn(g, st, drawing) {
   const k = ramp(st.desk ? '#ffe08a' : '#d6c08f'); // masa lambası

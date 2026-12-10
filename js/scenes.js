@@ -349,7 +349,7 @@ const hobi = makeScene({
   blocks: [[0, 0, W, 54], [4, 54, 38, 12], [56, 54, 36, 12], [90, 54, 44, 10], [140, 54, 48, 14], [17, 86, 46, 26], [141, 98, 22, 20], [146, 130, 12, 8]],
   doors: [
     { x: 82, y: 134, w: 28, h: 6, to: 'salon', spawn: { x: 171, y: 64, dir: 'down' } },
-    // Mutfak kapısı şimdilik kapalı (mutfak oyundan kaldırıldı); geri gelince: { x: 182, y: 84, w: 6, h: 26, to: 'mutfak', spawn: { x: 16, y: 100, dir: 'right' } }
+    { x: 182, y: 84, w: 6, h: 26, to: 'mutfak', spawn: { x: 16, y: 100, dir: 'right' } },
   ],
   spots: [
     { id: 'wardrobe', x: 24, y: 70, hit: [4, 10, 38, 56], label: () => 'Gardırop · dekor dolabı' },
@@ -402,7 +402,7 @@ const yatak = makeScene({
   ],
 });
 
-/** Mutfak (ŞİMDİLİK KAPALI: SCENES'te yok, hobi köşesinde kapısı yok; kitchen.js bağlı değil): tezgah, ocak (birlikte yemek yapma), buzdolabı, lavabo ve iki kişilik yemek masası. Sol kapı → hobi köşesi. */
+/** Mutfak: tezgah, ocak (birlikte yemek yapma), buzdolabı, lavabo ve iki kişilik yemek masası. Sol kapı → hobi köşesi. */
 const mutfak = makeScene({
   id: 'mutfak',
   name: 'Mutfak',
@@ -424,8 +424,7 @@ const mutfak = makeScene({
   lights: () => [{ x: 113, y: 40, r: 40, a: 0.6, color: '255,210,150' }, { x: 20, y: 18, r: 28, a: 0.5, color: '200,220,255' }],
 });
 
-export const SCENES = { salon, somine, balkon, hobi, yatak }; // mutfak şimdilik kapalı
-export const CLOSED_SCENES = { mutfak };
+export const SCENES = { salon, somine, balkon, hobi, yatak, mutfak };
 export const DEFAULT_STATE = { lamp: true, tv: false, fire: true, lights: true, desk: true, bedlamp: true };
 
 // ---------- Yerleşim (taşınan eşyalar + dekor dahil) ----------

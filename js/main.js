@@ -28,6 +28,7 @@ import { createPip } from './features/pip.js';
 import { createChat } from './features/chat.js';
 import { createShare } from './features/share.js';
 import { createShowcase } from './features/showcase.js';
+import { createKitchen } from './features/kitchen.js';
 import { createSleep } from './features/sleep.js';
 import { trackActivity, track } from './features/metrics.js';
 import { createGoals } from './features/goals.js';
@@ -355,7 +356,7 @@ async function enterWorld(rid, fresh = false) {
     onRel: (t) => { $('relChip').textContent = t; $('relChip').hidden = !t; },
     onFrame: null,
   };
-  let decor = null, care = null, sleep = null; // mutfak (kitchen.js) şimdilik kapalı
+  let decor = null, care = null, kitchen = null, sleep = null;
 
   // Yatak odası: oyuna ikinci kez girenden itibaren herkese açık. Giriş sayısı users/{uid}/visits (her açılışta bir artar).
   // Bu sürümden önce evde vakit geçirmiş olanlar (sayaçta 5 dakikadan fazla) zaten birden çok kez girmiştir: hemen açılır.
@@ -396,6 +397,7 @@ async function enterWorld(rid, fresh = false) {
     onFrame: () => { tv?.place(); ctx.onFrame?.(); },
     onSpot: (id, s) => spot(id, s),
     onSceneChange: (s) => { toast(t(SCENES[s].name), 1400); care?.visit(s); ctx.homeRadio?.enter(); },
+    hungerOf: (who) => kitchen?.hunger(who) ?? 100,
     sleepyOf: (who) => !!sleep?.sleepy(who),
     canEnter: (to) => to !== 'yatak' || bedOpen(),
     onLocked: () => toast(t('Yatak odası, oyuna ikinci girişinde açılır.'), 4000),
@@ -442,6 +444,7 @@ async function enterWorld(rid, fresh = false) {
   const rawStat = live.stat;
   live.stat = (key, n) => { goals.did(key); track(key); return rawStat(key, n); };
   // Uyku ihtiyacı yalnızca yatak odası açıldıktan sonra; yatakta uzanınca dolar
+  kitchen = createKitchen(ctx);
   sleep = createSleep(ctx, { enabled: bedOpen, lying: () => game.me.scene === 'yatak' && game.me.seat >= 0 });
   beforeLogout = async () => { window.LoveRoomApp?.logout(); };
   connectApp(ctx, { rid, care, draw, life, spotify });
@@ -469,6 +472,8 @@ async function enterWorld(rid, fresh = false) {
       clock: () => life.openClock(),
       diary: () => life.openDiary(),
       foos: () => games.openFoos(),
+      cook: () => kitchen.open(),
+      fridge: () => kitchen.open(),
       home: () => game.goto('salon', 96, 120),
       pool: () => games.openPool(),
       flower: () => care.openFlower(),
@@ -666,7 +671,7 @@ async function enterWorld(rid, fresh = false) {
   async function deleteEverything() {
     toast(t('Siliniyor…'), 8000);
     call.setPartner(null);
-    clearInterval(minuteTick); clearInterval(activityTick); sleep.stop(); game.stop(); live.leave();
+    clearInterval(minuteTick); clearInterval(activityTick); kitchen.stop(); sleep.stop(); game.stop(); live.leave();
     await deleteAccountData({ uid: user.uid, rid, room: room.data });
     try { await deleteUser(auth.currentUser); }
     catch (e) {
