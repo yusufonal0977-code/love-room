@@ -347,6 +347,8 @@ async function enterWorld(rid, fresh = false) {
     partnerProfile: () => partnerProfile, shared: () => shared,
     screenAudio: $('screenAudio'),
     toggleScreen: () => $('screenBtn').onclick(),
+    toggleCam: () => $('camBtn').onclick(),
+    camStreams: () => ({ me: call.camStream || null, partner: partnerP()?.cam ? bPartner.v.srcObject : null }),
     async shareMedia(stream) {
       const on = await call.useStream(stream);
       setBtn('screenBtn', on); live.setPresence({ screen: on });

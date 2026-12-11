@@ -5,6 +5,10 @@
 //     "3-2-1 birlikte başlat" geri sayımı var.
 //   • Paylaşım: bilgisayarda ekran yansıtma; telefonda galeriden video ya da arka kamera (canlı akış, doğal olarak senkron).
 // Sinema modu: kamera odadaki TV'ye yakınlaşır (oda görünmeye devam eder). "Sadece film" tüm ekranı kaplar.
+// Sinema salonu (isteğe bağlı, varsayılan açık): açılır pencere yok; solda izlenen şey büyük, sağ üstte ikinizin
+//   kamerası, sağ altta oda sohbeti. Seçim cihazda hatırlanır (lr.tvTheater).
+// Siteler: bilinen video siteleri (Vimeo, Twitch, Dailymotion, Drive, TikTok…) kendi oynatıcı adresine çevrilir;
+//   gömülmeye hiç izin vermeyen siteler (Netflix, Disney+…) boş ekran yerine ne yapılacağını anlatan bir kartla açılır.
 //
 // live/{rid}/tv    = { kind: 'yt'|'file'|'web', src, title, playing, pos (sn), at (sunucu zamanı), by, wait?, count? }
 // live/{rid}/tvPos = { uid: { pos, at } }   iki tarafın gerçek konumu (fark göstergesi)
@@ -38,8 +42,41 @@ export function parseLink(raw) {
     if (host.includes('dropbox.com')) { u.searchParams.set('raw', '1'); u.searchParams.delete('dl'); }
     return { kind: 'file', src: u.href, start: 0 };
   }
-  return { kind: 'web', src: u.href, start: 0, host };
+  const emb = embedFor(u, host);
+  if (emb) return { kind: 'web', src: emb, page: u.href, start: 0, host, embed: true };
+  const blocked = BLOCKED.some((b) => host === b || host.endsWith('.' + b));
+  return { kind: 'web', src: u.href, page: u.href, start: 0, host, blocked };
 }
+
+// Kendi oynatıcısı olan siteler: sayfa adresi yerine gömülebilen oynatıcı adresi açılır
+function embedFor(u, host) {
+  const seg = u.pathname.split('/').filter(Boolean);
+  const m = (re) => (u.pathname.match(re) || [])[1];
+  if (host === 'vimeo.com' && /^\d+$/.test(seg.at(-1) || '')) return `https://player.vimeo.com/video/${seg.at(-1)}`;
+  if (host === 'player.vimeo.com' || host === 'player.twitch.tv' || host === 'player.kick.com') return u.href;
+  if (host === 'dailymotion.com' && m(/^\/video\/([a-z0-9]+)/i)) return `https://www.dailymotion.com/embed/video/${m(/^\/video\/([a-z0-9]+)/i)}`;
+  if (host === 'dai.ly' && seg[0]) return `https://www.dailymotion.com/embed/video/${seg[0]}`;
+  if (host === 'twitch.tv' && seg[0]) {
+    const parent = location.hostname || 'getloveroom.com';
+    return seg[0] === 'videos' && seg[1] ? `https://player.twitch.tv/?video=${seg[1]}&parent=${parent}` : `https://player.twitch.tv/?channel=${seg[0]}&parent=${parent}`;
+  }
+  if (host === 'kick.com' && seg[0]) return `https://player.kick.com/${seg[0]}`;
+  if (host === 'drive.google.com' && m(/\/file\/d\/([\w-]+)/)) return `https://drive.google.com/file/d/${m(/\/file\/d\/([\w-]+)/)}/preview`;
+  if (host === 'streamable.com' && seg[0] && seg[0] !== 'e') return `https://streamable.com/e/${seg[0]}`;
+  if (host === 'tiktok.com' && m(/\/video\/(\d+)/)) return `https://www.tiktok.com/embed/v2/${m(/\/video\/(\d+)/)}`;
+  if (host === 'archive.org' && seg[0] === 'details' && seg[1]) return `https://archive.org/embed/${seg[1]}`;
+  if (host === 'instagram.com' && /^(p|reel|tv)$/.test(seg[0] || '') && seg[1]) return `https://www.instagram.com/${seg[0]}/${seg[1]}/embed`;
+  if ((host === 'facebook.com' && /\/videos?\/|\/watch|\/reel\//.test(u.pathname + u.search)) || host === 'fb.watch') return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u.href)}&show_text=false`;
+  if ((host === 'x.com' || host === 'twitter.com') && m(/\/status\/(\d+)/)) return `https://platform.twitter.com/embed/Tweet.html?id=${m(/\/status\/(\d+)/)}`;
+  if (host === 'open.spotify.com' && seg.length >= 2 && seg[0] !== 'embed') return `https://open.spotify.com/embed/${seg.slice(-2).join('/')}`;
+  if (host === 'soundcloud.com' && seg.length >= 2) return `https://w.soundcloud.com/player/?url=${encodeURIComponent(u.href)}&auto_play=true`;
+  if (host === 'bilibili.com' && m(/\/video\/(BV\w+)/)) return `https://player.bilibili.com/player.html?bvid=${m(/\/video\/(BV\w+)/)}&autoplay=0`;
+  if (host === 'ok.ru' && m(/\/video\/(\d+)/)) return `https://ok.ru/videoembed/${m(/\/video\/(\d+)/)}`;
+  if (host === 'rutube.ru' && m(/\/video\/([a-f0-9]+)/)) return `https://rutube.ru/play/embed/${m(/\/video\/([a-f0-9]+)/)}`;
+  return null;
+}
+// Kendi sitesinin dışında gösterilmeye hiç izin vermeyen siteler: boş kare yerine yol gösteren kart
+const BLOCKED = ['netflix.com', 'disneyplus.com', 'primevideo.com', 'amazon.com', 'amazon.com.tr', 'hbomax.com', 'max.com', 'blutv.com', 'exxen.com', 'gain.tv', 'puhutv.com', 'tabii.com', 'mubi.com', 'tv.apple.com', 'hulu.com', 'crunchyroll.com', 'tod.tv', 'todtv.com.tr', 'beinconnect.com.tr', 'google.com', 'google.com.tr', 'instagram.com', 'facebook.com', 'x.com', 'twitter.com', 'tiktok.com', 'twitch.tv', 'reddit.com', 'whatsapp.com', 'spotify.com', 'music.youtube.com'];
 
 let ytApi = null;
 export function loadYT() {
@@ -53,7 +90,7 @@ export function loadYT() {
 
 export function createTV(ctx) {
   const { live, uid, game } = ctx;
-  let state, cinema = false, full = false, screenStream = null, applyingUntil = 0;
+  let state, cinema = false, full = false, theater = false, screenStream = null, applyingUntil = 0;
   let yt = null, ytReady = false, ytId = null, ytReadyP = null;
   let bufSince = 0, readySince = 0, positions = {}, localShare = null;
 
@@ -65,7 +102,10 @@ export function createTV(ctx) {
   const join = h('button', { class: 'tvjoin', hidden: true, html: `${icon('play')} İzlemeye katıl` });
   const count = h('div', { class: 'tvcount', hidden: true });
   const tapZone = h('div', { class: 'tvtap', onclick: () => setCinema(true) });
-  const box = h('div', { class: 'tvbox', hidden: true }, ytHost, file, web, screen, join, count, tapZone);
+  // Site gömülemiyorsa: boş kare yerine ne yapılacağını anlatan kart; bilinmeyen sitede ince bir yardım şeridi
+  const webCard = h('div', { class: 'webcard', hidden: true });
+  const webHint = h('div', { class: 'webhint', hidden: true });
+  const box = h('div', { class: 'tvbox', hidden: true }, ytHost, file, web, screen, webCard, webHint, join, count, tapZone);
   document.getElementById('tvLayer').append(box);
   // Ekran paylaşımında Discord'daki gibi yayın çubuğu: kim yayında, çözünürlük/fps, ses, kalite, tam ekran
   const liveBar = liveOverlay(box, () => screen, {
@@ -79,6 +119,7 @@ export function createTV(ctx) {
   const cTitle = h('span', { class: 'ctitle' });
   const cSync = h('span', { class: 'csync' });
   const cPlay = h('button', { title: 'Oynat / durdur', onclick: () => togglePlay() });
+  const thBtn = h('button', { class: 'thbtn', title: 'Sinema salonu: yanda kameralar ve sohbet', html: icon('chat'), onclick: () => setTheater(!theater) });
   const cbar = h('div', { class: 'cinebar', hidden: true },
     h('div', { class: 'cinfo' }, cTitle, cSync),
     h('div', { class: 'cbtns' },
@@ -86,27 +127,67 @@ export function createTV(ctx) {
       h('button', { title: 'Eşitle', html: icon('link'), onclick: () => { applyState(true); toast('Eşitlendi'); } }),
       h('button', { title: 'Kalp', class: 'love', html: icon('heart'), onclick: () => ctx.react('heart') }),
       h('button', { title: 'Mikrofon', html: icon('mic'), onclick: (e) => { ctx.toggleMic(); e.currentTarget.innerHTML = icon(ctx.call.micOn ? 'mic' : 'micOff'); } }),
+      thBtn,
       h('button', { title: 'Sadece film (tam ekran)', html: icon('full'), onclick: () => setFull(!full) }),
       h('button', { class: 'xclose', title: 'Sinemadan çık', html: icon('close'), onclick: () => setCinema(false) }),
     ));
   document.body.append(cbar);
+
+  // ---------- Sinema salonu: solda film, sağ üstte kameralar, sağ altta sohbet ----------
+  const camMe = h('video', { autoplay: true, playsInline: true, muted: true });
+  const camPa = h('video', { autoplay: true, playsInline: true, muted: true });
+  const nameMe = h('b'), namePa = h('b');
+  const tileMe = h('div', { class: 'thcam me off' }, camMe, nameMe);
+  const tilePa = h('div', { class: 'thcam partner off' }, camPa, namePa);
+  const camOn = h('button', { class: 'thcamon', html: `${icon('cam')} ${t('Kameramı aç')}`, onclick: () => ctx.toggleCam?.() });
+  const thChat = h('div', { class: 'thchat' });
+  const thSide = h('aside', { class: 'thside', hidden: true }, h('div', { class: 'thcams' }, tilePa, tileMe), camOn, thChat);
+  const thBack = h('div', { class: 'thback', hidden: true });
+  // Arka perde TV katmanının içinde: #world sabit konumlu olduğundan kendi katman sırası var
+  document.getElementById('tvLayer').prepend(thBack);
+  document.body.append(thSide);
+  const wantTheater = () => localStorage.getItem('lr.tvTheater') !== '0';
+  function syncCams() {
+    const s = ctx.camStreams?.() || {};
+    if (camMe.srcObject !== (s.me || null)) { camMe.srcObject = s.me || null; s.me && camMe.play().catch(() => {}); }
+    if (camPa.srcObject !== (s.partner || null)) { camPa.srcObject = s.partner || null; s.partner && camPa.play().catch(() => {}); }
+    tileMe.classList.toggle('off', !s.me); tilePa.classList.toggle('off', !s.partner);
+    nameMe.textContent = ctx.myName(); namePa.textContent = ctx.partnerOnline() ? ctx.partnerName() : t('{name} evde değil', { name: ctx.partnerName() });
+    camOn.hidden = !!s.me;
+  }
+  function setTheater(on, remember = true) {
+    if (on && !state && !screenStream) on = false;
+    if (remember) localStorage.setItem('lr.tvTheater', on ? '1' : '0');
+    if (on === theater) return;
+    theater = on;
+    if (on && !cinema) setCinema(true);
+    document.body.classList.toggle('theater', on);
+    box.classList.toggle('theater', on);
+    thSide.hidden = thBack.hidden = !on;
+    thBtn.classList.toggle('on', on);
+    const cp = document.getElementById('chatPanel');
+    if (cp) { if (on) { thChat.append(cp); ctx.chat?.toggle(true); } else { document.body.append(cp); ctx.chat?.toggle(false); } }
+    if (on) syncCams();
+  }
 
   join.onclick = () => { join.hidden = true; applyState(true); if (state?.kind === 'yt') yt?.playVideo(); else if (state?.kind === 'file') file.play().catch(() => {}); };
 
   function setCinema(on) {
     if (on && !state && !screenStream) on = false;
     cinema = on;
-    if (!on) setFull(false);
+    if (!on) { setFull(false); setTheater(false, false); }
     game.setCinema(on);
     document.body.classList.toggle('cinema', on);
     cbar.hidden = !on;
     if (on && game.me.scene !== 'salon') { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 300); }
     else if (on && game.me.seat < 0) { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 100); }
+    if (on && wantTheater()) setTheater(true, false);
     updateBar();
   }
   function setFull(on) {
     full = on;
     box.classList.toggle('full', on);
+    document.body.classList.toggle('tvfull', on);
     if (on) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -182,8 +263,12 @@ export function createTV(ctx) {
       if (!screenStream) setCinema(false);
       return;
     }
+    showWebHelp(s);
     if (s.kind === 'web') {
       yt?.pauseVideo?.(); file.pause();
+      if (s.blocked) { web.removeAttribute('src'); return; }
+      web.referrerPolicy = s.embed ? 'strict-origin-when-cross-origin' : 'no-referrer';
+      web.style.background = s.embed ? '#000' : '#fff';
       if (web.getAttribute('src') !== s.src) web.src = s.src;
       return;
     }
@@ -204,6 +289,35 @@ export function createTV(ctx) {
     }
     // Tarayıcı sesli otomatik oynatmayı engellediyse "İzlemeye katıl" düğmesi
     setTimeout(() => { join.hidden = !(state === s && s.playing && !isPlaying() && !bufSince); }, 1800);
+  }
+
+  function showWebHelp(s) {
+    const isWeb = s?.kind === 'web';
+    webCard.hidden = !(isWeb && s.blocked);
+    webHint.hidden = !(isWeb && !s.blocked && !s.embed);
+    if (!isWeb) return;
+    const page = s.page || s.src;
+    const tab = () => window.open(page, '_blank', 'noopener');
+    const go = () => { set(live.ref('tv/count'), now() + 3500); };
+    const shareBtn = ctx.call.canShareScreen ? h('button', { class: 'primary', html: `${icon('screen')} ${t('Ekranımı paylaş')}`, onclick: () => { tab(); setTimeout(() => ctx.toggleScreen(), 400); } }) : null;
+    if (s.blocked) {
+      webCard.innerHTML = '';
+      webCard.append(h('div', {},
+        h('h3', {}, s.title || s.host || ''),
+        h('p', {}, 'Bu site kendi sayfası dışında gösterilmeye izin vermiyor, o yüzden TV\'de doğrudan açılamıyor.'),
+        h('p', { class: 'small' }, ctx.call.canShareScreen
+          ? 'En kolayı: siteyi bir sekmede aç, sonra o sekmeyi paylaş ve "Sekme sesini paylaş"ı işaretle. İkiniz de aynı görüntüyü görürsünüz.'
+          : 'İkiniz de siteyi kendi uygulamanızda ya da sekmenizde açın, sonra "3-2-1" ile aynı anda başlatın.'),
+        h('div', { class: 'row wrap center' }, shareBtn,
+          h('button', { onclick: tab }, 'Yeni sekmede aç'),
+          h('button', { onclick: go }, '3-2-1 birlikte başlat'))));
+    } else {
+      webHint.innerHTML = '';
+      webHint.append(h('span', {}, 'Boş görünüyorsa site gömülmeye izin vermiyordur.'),
+        h('button', { class: 'link', onclick: tab }, 'Yeni sekmede aç'),
+        shareBtn ? h('button', { class: 'link', onclick: shareBtn.onclick }, 'Ekranımı paylaş') : null,
+        h('button', { class: 'link', onclick: () => (webHint.hidden = true), title: 'Kapat', html: icon('close') }));
+    }
   }
 
   live.on('tv', (v) => {
@@ -262,6 +376,7 @@ export function createTV(ctx) {
   }
 
   // ---------- Konum: salondaki TV'nin üstüne oturur ----------
+  let camTick = 0;
   function place() {
     if (box.hidden) return;
     const inSalon = game.me.scene === 'salon';
@@ -271,6 +386,7 @@ export function createTV(ctx) {
     ctx.screenAudio.volume = (vol / 100) * liveBar.volume();
     box.classList.toggle('away', !inSalon && !full);
     box.classList.toggle('incinema', cinema);
+    if (theater) { if (!(++camTick % 30)) syncCams(); return; }
     if (full || !inSalon) return;
     const r = game.canvas.getBoundingClientRect();
     const [x, y, w, hh] = TV_RECT;
@@ -329,15 +445,16 @@ export function createTV(ctx) {
       try { const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://youtu.be/' + p.src)}`); if (r.ok) title = (await r.json()).title || title; } catch { /* başlık olmasa da olur */ }
     }
     state = { kind: p.kind, src: p.src, title, playing: p.kind !== 'web', pos: p.start, by: uid };
+    if (p.kind === 'web') Object.assign(state, { page: p.page, embed: !!p.embed, blocked: !!p.blocked });
     await set(live.ref('tv'), { ...state, at: serverTimestamp() });
     live.stat('movies');
     const rec = JSON.parse(localStorage.getItem('lr.tvRecent') || '[]').filter((x) => x.url !== raw.trim());
     localStorage.setItem('lr.tvRecent', JSON.stringify([{ url: raw.trim(), title }, ...rec].slice(0, 6)));
     closeSheet();
     setCinema(true);
+    if (wantTheater()) setTheater(true, false);
     join.hidden = true;
     if (p.kind === 'yt') { await ensureYT(p.src, p.start); yt.playVideo(); } else applyState(true);
-    if (p.kind === 'web') toast('Site TV\'de açıldı. Boş kalırsa site gömülmeye izin vermiyordur; o zaman bilgisayardan ekran paylaşın.', 6000);
   }
 
   function open() {
@@ -349,14 +466,15 @@ export function createTV(ctx) {
       state ? h('div', { class: 'nowplaying' },
         h('div', {}, h('small', {}, 'Şu an'), h('b', {}, state.title || '')),
         h('div', { class: 'row wrap' },
-          h('button', { class: 'primary', onclick: () => { closeSheet(); setCinema(true); } }, 'Sinema modu'),
+          h('button', { class: 'primary', onclick: () => { closeSheet(); setCinema(true); setTheater(true); } }, 'Sinema salonu'),
+          h('button', { onclick: () => { closeSheet(); setCinema(true); setTheater(false); } }, 'Odada izle'),
           state.kind === 'web'
             ? h('button', { onclick: () => { set(live.ref('tv/count'), now() + 3500); closeSheet(); setCinema(true); } }, '3-2-1 birlikte başlat')
             : h('button', { onclick: () => { togglePlay(); closeSheet(); } }, state.playing ? 'Durdur' : 'Oynat'),
           h('button', { onclick: () => { set(live.ref('tv'), null); closeSheet(); } }, 'TV\'yi kapat'),
         )) : null,
       h('div', { class: 'row grow' }, input, h('button', { class: 'primary', onclick: () => start(input.value) }, 'Aç')),
-      h('p', { class: 'small' }, 'YouTube ve video linkleri ikinizde aynı saniyede oynar; biri durdurunca, sarınca diğerinde de olur, kayarsa kendiliğinden düzelir. Diğer siteler TV\'de açılır (site izin veriyorsa); oynatmayı "3-2-1 birlikte başlat" ile aynı anda başlatın.'),
+      h('p', { class: 'small' }, 'YouTube ve video linkleri ikinizde aynı saniyede oynar; biri durdurunca, sarınca diğerinde de olur, kayarsa kendiliğinden düzelir. Vimeo, Twitch, Dailymotion, Google Drive, TikTok gibi sitelerin kendi oynatıcısı açılır; oynatmayı "3-2-1 birlikte başlat" ile aynı anda başlatın.'),
     );
     const rec = JSON.parse(localStorage.getItem('lr.tvRecent') || '[]');
     if (rec.length) body.append(h('div', { class: 'list' }, h('small', {}, 'Son açılanlar'), ...rec.map((r) => h('button', { class: 'item', onclick: () => start(r.url) }, r.title))));
@@ -386,5 +504,6 @@ export function createTV(ctx) {
       applyState();
     },
     cinema: setCinema,
+    theater: setTheater,
   };
 }
