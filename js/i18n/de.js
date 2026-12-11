@@ -1477,6 +1477,7 @@ export default {
  "Site sinema modunda açılır": "Die Seite öffnet sich im Kinomodus",
  "Dokun": "Tippen",
  "{name} TV'de bir site açtı. Sinema modunda izleyebilirsin": "{name} hat eine Seite im TV geöffnet. Du kannst sie im Kinomodus ansehen",
+ "Ekranı döndür (dikey/yatay)": "Bildschirm drehen (Hoch/Quer)",
  "Pizza": "Pizza",
  "Mantar": "Pilze",
  "Kekik": "Thymian",

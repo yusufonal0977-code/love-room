@@ -489,6 +489,7 @@ export default {
  "Site sinema modunda açılır": "사이트는 영화 모드에서 열려요",
  "Dokun": "탭하세요",
  "{name} TV'de bir site açtı. Sinema modunda izleyebilirsin": "{name} 님이 TV에서 사이트를 열었어요. 영화 모드에서 볼 수 있어요",
+ "Ekranı döndür (dikey/yatay)": "화면 회전 (세로/가로)",
  "Pizza": "피자",
  "Mantar": "버섯",
  "Kekik": "타임",

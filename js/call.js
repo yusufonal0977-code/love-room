@@ -81,6 +81,8 @@ export function createCall({ uid, send, onRemote, onState }) {
       const st = remote[slot];
       st.getTracks().forEach((t) => st.removeTrack(t));
       st.addTrack(e.track);
+      // TV yayını: alıcı tamponunu en aza indir (izleyenle yayınlayan arasındaki gecikme kısalsın)
+      if (slot === 'screen' || slot === 'screenAudio') { try { e.receiver.jitterBufferTarget = 0; e.receiver.playoutDelayHint = 0; } catch { /* eski tarayıcı */ } }
       if (slot === 'audio') meter('partner', st);
       onRemote?.(slot, st);
     };

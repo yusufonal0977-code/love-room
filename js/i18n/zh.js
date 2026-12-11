@@ -489,6 +489,7 @@ export default {
  "Site sinema modunda açılır": "网站会在影院模式中打开",
  "Dokun": "点一下",
  "{name} TV'de bir site açtı. Sinema modunda izleyebilirsin": "{name} 在电视上打开了一个网站。你可以在影院模式中观看",
+ "Ekranı döndür (dikey/yatay)": "旋转屏幕（竖屏/横屏）",
  "Pizza": "披萨",
  "Mantar": "蘑菇",
  "Kekik": "百里香",
