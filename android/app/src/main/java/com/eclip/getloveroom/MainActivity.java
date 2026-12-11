@@ -247,7 +247,7 @@ public class MainActivity extends Activity {
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.max(1, (int) Math.round(w * d)), Math.max(1, (int) Math.round(h * d)));
     lp.leftMargin = (int) Math.round(x * d); lp.topMargin = (int) Math.round(y * d);
     site.setLayoutParams(lp);
-    int[] o = new int[2]; root.getLocationOnScreen(o);
+    int[] o = new int[2]; root.getLocationOnScreen(o); o[0] += root.getPaddingLeft(); o[1] += root.getPaddingTop();
     CastService.crop = new android.graphics.Rect(o[0] + lp.leftMargin, o[1] + lp.topMargin, o[0] + lp.leftMargin + lp.width, o[1] + lp.topMargin + lp.height);
     if (boxed && fullView != null) { fullView.setLayoutParams(new FrameLayout.LayoutParams(lp)); fullView.setVisibility(visible ? View.VISIBLE : View.GONE); site.setVisibility(View.INVISIBLE); }
     else site.setVisibility(visible && fullView == null ? View.VISIBLE : View.GONE);
@@ -264,7 +264,9 @@ public class MainActivity extends Activity {
   void castStart() {
     if (CastService.running) return;
     android.media.projection.MediaProjectionManager m = getSystemService(android.media.projection.MediaProjectionManager.class);
-    try { startActivityForResult(m.createScreenCaptureIntent(), 9); } catch (Exception e) { castEnded(); }
+    // Android 14+: uygulama seçme listesi yerine doğrudan "tüm ekran" onayı (yalnızca film alanı kırpılıp gönderilir)
+    Intent i = Build.VERSION.SDK_INT >= 34 ? m.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()) : m.createScreenCaptureIntent();
+    try { startActivityForResult(i, 9); } catch (Exception e) { castEnded(); }
   }
   void castStop() { stopService(new Intent(this, CastService.class)); }
   void castFrame(String b64) { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.f('" + b64 + "')", null)); }

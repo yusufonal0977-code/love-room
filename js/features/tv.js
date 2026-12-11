@@ -340,7 +340,7 @@ export function createTV(ctx) {
     if (s.kind === 'web') {
       yt?.pauseVideo?.(); file.pause();
       if (watchCast(s)) { closeNative(); web.removeAttribute('src'); return; }
-      if (useNative(s)) { web.removeAttribute('src'); openNative(s.page || s.src); if (s.cast && s.by === uid && !castStream && !castAsked) { castAsked = true; app.castStart?.(); } return; }
+      if (useNative(s)) { web.removeAttribute('src'); openNative(s.page || s.src); if (s.cast && s.by === uid && !castStream && !castAsked) { castAsked = true; if (!cinema) setCinema(true); app.castStart?.(); } return; }
       if (s.blocked) { web.removeAttribute('src'); return; }
       web.referrerPolicy = s.embed ? 'strict-origin-when-cross-origin' : 'no-referrer';
       web.style.background = s.embed ? '#000' : '#fff';

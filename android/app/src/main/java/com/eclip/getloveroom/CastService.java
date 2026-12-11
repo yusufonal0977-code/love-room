@@ -66,7 +66,8 @@ public class CastService extends Service {
   }
 
   private void startVideo() {
-    DisplayMetrics dm = getResources().getDisplayMetrics();
+    DisplayMetrics dm = new DisplayMetrics();
+    ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm); // gezinme çubuğu dahil gerçek ekran
     int w = Math.round(dm.widthPixels * SCALE), h = Math.round(dm.heightPixels * SCALE);
     th = new HandlerThread("cast"); th.start();
     Handler hd = new Handler(th.getLooper());
