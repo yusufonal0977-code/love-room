@@ -135,6 +135,40 @@ export function createTV(ctx) {
     set(live.ref('tvSv'), { p: +m.p || 0, s: m.s ? 1 : 0, at: serverTimestamp(), by: uid });
   };
   let svLast = null;
+  // Yayın: uygulama film alanının karelerini (JPEG) ve sesini (PCM 48 kHz) verir; tuval + ses akışı TV kanalından partnere gider
+  let castAsked = false, castCv = null, castCx = null, castAc = null, castDest = null, castT = 0, castStream = null;
+  window.__lrCast = {
+    f(b) {
+      if (!castStream) castBegin();
+      const im = new Image();
+      im.onload = () => { if (castCv.width !== im.width || castCv.height !== im.height) { castCv.width = im.width; castCv.height = im.height; } castCx.drawImage(im, 0, 0); };
+      im.src = 'data:image/jpeg;base64,' + b;
+    },
+    a(b) {
+      if (!castAc) return;
+      if (castAc.state === 'suspended') castAc.resume().catch(() => {});
+      const str = atob(b), n = str.length >> 1, buf = castAc.createBuffer(1, n, 48000), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) { let v = str.charCodeAt(2 * i) | (str.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; d[i] = v / 32768; }
+      const src = castAc.createBufferSource(); src.buffer = buf; src.connect(castDest);
+      if (castT < castAc.currentTime || castT - castAc.currentTime > 0.4) castT = castAc.currentTime + 0.06;
+      src.start(castT); castT += buf.duration;
+    },
+    end() { castFinish(); },
+  };
+  function castBegin() {
+    castCv = document.createElement('canvas'); castCv.width = 640; castCv.height = 360; castCx = castCv.getContext('2d');
+    castAc = new AudioContext({ sampleRate: 48000 }); castDest = castAc.createMediaStreamDestination(); castT = 0;
+    castStream = new MediaStream([castCv.captureStream(15).getVideoTracks()[0], castDest.stream.getAudioTracks()[0]]);
+    ctx.shareMedia(castStream);
+    if (state?.cast) set(live.ref('tv/cast'), uid);
+  }
+  function castFinish() {
+    if (!castStream) return;
+    const s = castStream; castStream = null;
+    s.getTracks().forEach((t) => t.stop());
+    castAc?.close().catch(() => {}); castAc = null;
+    ctx.shareMedia(null);
+  }
   function sendSv(v) {
     const p = (+v.p || 0) + (v.s && typeof v.at === 'number' ? Math.max(0, (now() - v.at) / 1000) : 0);
     svApplied = Date.now() + 1200;
@@ -305,7 +339,8 @@ export function createTV(ctx) {
     showWebHelp(s);
     if (s.kind === 'web') {
       yt?.pauseVideo?.(); file.pause();
-      if (useNative(s)) { web.removeAttribute('src'); openNative(s.page || s.src); return; }
+      if (watchCast(s)) { closeNative(); web.removeAttribute('src'); return; }
+      if (useNative(s)) { web.removeAttribute('src'); openNative(s.page || s.src); if (s.cast && s.by === uid && !castStream && !castAsked) { castAsked = true; app.castStart?.(); } return; }
       if (s.blocked) { web.removeAttribute('src'); return; }
       web.referrerPolicy = s.embed ? 'strict-origin-when-cross-origin' : 'no-referrer';
       web.style.background = s.embed ? '#000' : '#fff';
@@ -331,8 +366,10 @@ export function createTV(ctx) {
     setTimeout(() => { join.hidden = !(state === s && s.playing && !isPlaying() && !bufSince); }, 1800);
   }
 
+  /** Partner siteyi kendi telefonunda açıp yayınlıyor: burada site açılmaz, yayın gösterilir */
+  const watchCast = (s) => s?.kind === 'web' && !s.embed && !!s.cast && s.by !== uid;
   function useNative(s) {
-    if (!hasNative() || s?.kind !== 'web' || s.embed) return false;
+    if (!hasNative() || s?.kind !== 'web' || s.embed || watchCast(s)) return false;
     const p = parseLink(s.page || s.src);
     return !p?.drm || tryDrm;
   }
@@ -347,6 +384,7 @@ export function createTV(ctx) {
   function closeNative() {
     if (!nativeOn) return;
     nativeOn = false; nativeLoaded = nativeNav = nativeKey = ''; nativeBar.hidden = true; nativeHint.hidden = true; tryDrm = false;
+    app?.castStop?.(); castFinish(); castAsked = false;
     app?.siteClose?.();
   }
   /** İkinci tarayıcıda gezinip bulduğun sayfayı partnerine de aç */
@@ -372,7 +410,7 @@ export function createTV(ctx) {
 
   function showWebHelp(s) {
     const isWeb = s?.kind === 'web';
-    const native = isWeb && useNative(s);
+    const native = isWeb && (useNative(s) || watchCast(s));
     webCard.hidden = !(isWeb && s.blocked && !native);
     webHint.hidden = !(isWeb && !s.blocked && !s.embed && !native);
     if (!isWeb || native) return;
@@ -529,6 +567,8 @@ export function createTV(ctx) {
     }
     state = { kind: p.kind, src: p.src, title, playing: p.kind !== 'web', pos: p.start, by: uid };
     if (p.kind === 'web') Object.assign(state, { page: p.page, embed: !!p.embed, blocked: !!p.blocked });
+    // Telefondaki uygulamada site yalnızca açanda açılır; partner onun yayınını izler
+    if (p.kind === 'web' && !p.embed && hasNative() && app.castStart) state.cast = 'wait';
     await set(live.ref('tv'), { ...state, at: serverTimestamp() });
     live.stat('movies');
     const rec = JSON.parse(localStorage.getItem('lr.tvRecent') || '[]').filter((x) => x.url !== raw.trim());

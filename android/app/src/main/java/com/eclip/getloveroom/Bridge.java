@@ -160,6 +160,8 @@ public class Bridge {
         case "siteOpen": { String u = a.optString(0); ui((m) -> m.siteOpen(u)); break; }
         case "siteMove": { double x = a.optDouble(0), y = a.optDouble(1), w = a.optDouble(2), h = a.optDouble(3); boolean v = a.optBoolean(4); ui((m) -> m.siteMove(x, y, w, h, v)); break; }
         case "siteClose": ui(MainActivity::siteClose); break;
+        case "castStart": ui(MainActivity::castStart); break;
+        case "castStop": ui(MainActivity::castStop); break;
         case "siteVideo": { String c = a.optString(0); ui((m) -> m.siteVideo(c)); break; }
         default: break;
       }

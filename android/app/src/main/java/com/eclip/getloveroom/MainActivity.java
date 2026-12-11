@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
   private ScriptHandler shim;
   private FrameLayout root;
   private View fullView;
+  private boolean boxed; // sitenin tam ekranı: yalnızca film alanını doldurur, kameralar/sohbet görünür kalır
   private WebChromeClient.CustomViewCallback fullCb;
   private ValueCallback<Uri[]> fileCb;
   private PermissionRequest pendingPerm;
@@ -156,7 +157,7 @@ public class MainActivity extends Activity {
         + "canPinWidget:function(){return !!st.canPin},pinWidget:function(k){p('pinWidget',[k]);return !!st.canPin},"
         + "version:function(){return st.version},saveImage:function(d,n){p('saveImage',[String(d),n]);return true},"
         + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true},review:function(){p('review',[])},"
-        + "siteVideo:function(c){p('siteVideo',[String(c)])},siteOpen:function(u){p('siteOpen',[String(u)])},siteMove:function(x,y,w,h,v){p('siteMove',[+x,+y,+w,+h,!!v])},siteClose:function(){p('siteClose',[])}};})();";
+        + "castStart:function(){p('castStart',[])},castStop:function(){p('castStop',[])},siteVideo:function(c){p('siteVideo',[String(c)])},siteOpen:function(u){p('siteOpen',[String(u)])},siteMove:function(x,y,w,h,v){p('siteMove',[+x,+y,+w,+h,!!v])},siteClose:function(){p('siteClose',[])}};})();";
     shim = WebViewCompat.addDocumentStartJavaScript(web, js, ORIGINS);
   }
 
@@ -224,7 +225,7 @@ public class MainActivity extends Activity {
           for (String r : req.getResources()) if (!r.equals(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) { req.deny(); return; }
           req.grant(req.getResources());
         }
-        @Override public void onShowCustomView(View view, CustomViewCallback cb) { showFull(view, cb); }
+        @Override public void onShowCustomView(View view, CustomViewCallback cb) { showBoxed(view, cb); }
         @Override public void onHideCustomView() { exitFull(); }
       });
       site.setVisibility(View.GONE);
@@ -233,13 +234,23 @@ public class MainActivity extends Activity {
     siteUrl = url; site.loadUrl(url); // tekrarları sayfa tarafı süzer
   }
   /** Konum ve boyut sayfanın CSS pikselleriyle gelir (WebView'ın sol üst köşesine göre). */
+  private void showBoxed(View view, WebChromeClient.CustomViewCallback cb) {
+    if (fullView != null) { cb.onCustomViewHidden(); return; }
+    fullView = view; fullCb = cb; boxed = true;
+    view.setBackgroundColor(0xFF000000);
+    root.addView(view, new FrameLayout.LayoutParams(site.getLayoutParams()));
+    site.setVisibility(View.INVISIBLE);
+  }
   void siteMove(double x, double y, double w, double h, boolean visible) {
     if (site == null) return;
     float d = getResources().getDisplayMetrics().density;
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.max(1, (int) Math.round(w * d)), Math.max(1, (int) Math.round(h * d)));
     lp.leftMargin = (int) Math.round(x * d); lp.topMargin = (int) Math.round(y * d);
     site.setLayoutParams(lp);
-    site.setVisibility(visible && fullView == null ? View.VISIBLE : View.GONE);
+    int[] o = new int[2]; root.getLocationOnScreen(o);
+    CastService.crop = new android.graphics.Rect(o[0] + lp.leftMargin, o[1] + lp.topMargin, o[0] + lp.leftMargin + lp.width, o[1] + lp.topMargin + lp.height);
+    if (boxed && fullView != null) { fullView.setLayoutParams(new FrameLayout.LayoutParams(lp)); fullView.setVisibility(visible ? View.VISIBLE : View.GONE); site.setVisibility(View.INVISIBLE); }
+    else site.setVisibility(visible && fullView == null ? View.VISIBLE : View.GONE);
     if (!visible) site.onPause(); else site.onResume();
   }
   void siteClose() {
@@ -249,6 +260,16 @@ public class MainActivity extends Activity {
     site.stopLoading(); site.loadUrl("about:blank"); site.destroy();
     site = null; siteUrl = null;
   }
+  // ---------- TV yayını (CastService) ----------
+  void castStart() {
+    if (CastService.running) return;
+    android.media.projection.MediaProjectionManager m = getSystemService(android.media.projection.MediaProjectionManager.class);
+    try { startActivityForResult(m.createScreenCaptureIntent(), 9); } catch (Exception e) { castEnded(); }
+  }
+  void castStop() { stopService(new Intent(this, CastService.class)); }
+  void castFrame(String b64) { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.f('" + b64 + "')", null)); }
+  void castAudio(String b64) { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.a('" + b64 + "')", null)); }
+  void castEnded() { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.end()", null)); }
   void siteVideo(String cmd) { for (androidx.webkit.JavaScriptReplyProxy p : vids) { try { p.postMessage(cmd); } catch (Exception ignored) { } } }
   boolean siteBack() {
     if (site != null && site.getVisibility() == View.VISIBLE && site.canGoBack()) { site.goBack(); return true; }
@@ -258,6 +279,7 @@ public class MainActivity extends Activity {
   private void exitFull() {
     if (fullView == null) return;
     root.removeView(fullView); fullView = null;
+    if (boxed) { boxed = false; if (site != null) site.setVisibility(View.VISIBLE); if (fullCb != null) { fullCb.onCustomViewHidden(); fullCb = null; } return; }
     web.setVisibility(View.VISIBLE);
     immersive(false);
     if (fullCb != null) { fullCb.onCustomViewHidden(); fullCb = null; }
@@ -310,6 +332,13 @@ public class MainActivity extends Activity {
     }
   }
   @Override protected void onActivityResult(int req, int res, Intent data) {
+    if (req == 9) {
+      if (res != RESULT_OK || data == null) { castEnded(); return; }
+      CastService.host = this;
+      Intent i = new Intent(this, CastService.class).putExtra("code", res).putExtra("data", data);
+      if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+      return;
+    }
     if (req == 8 && fileCb != null) { fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data)); fileCb = null; return; }
     super.onActivityResult(req, res, data);
   }
@@ -354,5 +383,5 @@ public class MainActivity extends Activity {
     web.evaluateJavascript("window.__lrBack ? window.__lrBack() : false", (r) -> { if (!"true".equals(r)) moveTaskToBack(true); });
   }
   @Override protected void onPause() { super.onPause(); WidgetWorker.runNow(this); }
-  @Override protected void onDestroy() { siteClose(); super.onDestroy(); }
+  @Override protected void onDestroy() { castStop(); CastService.host = null; siteClose(); super.onDestroy(); }
 }
