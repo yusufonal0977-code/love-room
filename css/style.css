@@ -158,6 +158,11 @@ body.theater .thside .quick button { white-space: nowrap; font-size: 15px; flex:
 .webhint button { padding: 2px 4px; font-size: 12px; }
 .webhint button .ic { width: 14px; height: 14px; margin: 0; }
 .tvbox:not(.incinema):not(.full) .webhint { display: none; }
+.nativebar { position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: 34px; display: flex; gap: 10px; align-items: center; padding: 0 10px; font-size: 12px; background: #15120b; color: var(--dim); border-bottom: 1px solid rgba(255,246,216,.1); }
+.nativebar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.nativebar .nbcount { color: var(--sun); font-weight: 700; font-size: 16px; }
+.nativebar button { padding: 2px 4px; font-size: 12px; white-space: nowrap; }
+.tvbox:not(.incinema):not(.full) .nativebar { display: none; }
 /* Telefon dik: film üstte, altında kameralar ve sohbet */
 @media (orientation: portrait), (max-width: 700px) {
   body.theater { --thbar: 92px; }

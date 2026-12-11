@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
   private WebChromeClient.CustomViewCallback fullCb;
   private ValueCallback<Uri[]> fileCb;
   private PermissionRequest pendingPerm;
+  /** TV'nin ikinci tarayıcısı: gömülmeye izin vermeyen siteler (iframe'de boş kalanlar) burada üst düzey sayfa olarak açılır. */
+  private WebView site;
+  private String siteUrl;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override protected void onCreate(Bundle b) {
@@ -116,13 +119,7 @@ public class MainActivity extends Activity {
         return true;
       }
       // Tam ekran (YouTube videosu, "Tam ekran" düğmesi)
-      @Override public void onShowCustomView(View view, CustomViewCallback cb) {
-        if (fullView != null) { cb.onCustomViewHidden(); return; }
-        fullView = view; fullCb = cb;
-        root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.setVisibility(View.GONE);
-        immersive(true);
-      }
+      @Override public void onShowCustomView(View view, CustomViewCallback cb) { showFull(view, cb); }
       @Override public void onHideCustomView() { exitFull(); }
     });
     web.loadUrl(urlFor(getIntent()));
@@ -156,8 +153,87 @@ public class MainActivity extends Activity {
         + "setOrientation:function(o){st.orientation=o==='portrait'?'portrait':'landscape';p('setOrientation',[st.orientation])},"
         + "canPinWidget:function(){return !!st.canPin},pinWidget:function(k){p('pinWidget',[k]);return !!st.canPin},"
         + "version:function(){return st.version},saveImage:function(d,n){p('saveImage',[String(d),n]);return true},"
-        + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true},review:function(){p('review',[])}};})();";
+        + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true},review:function(){p('review',[])},"
+        + "siteOpen:function(u){p('siteOpen',[String(u)])},siteMove:function(x,y,w,h,v){p('siteMove',[+x,+y,+w,+h,!!v])},siteClose:function(){p('siteClose',[])}};})();";
     shim = WebViewCompat.addDocumentStartJavaScript(web, js, ORIGINS);
+  }
+
+  private void showFull(View view, WebChromeClient.CustomViewCallback cb) {
+    if (fullView != null) { cb.onCustomViewHidden(); return; }
+    fullView = view; fullCb = cb;
+    root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    web.setVisibility(View.GONE);
+    if (site != null) site.setVisibility(View.GONE);
+    immersive(true);
+  }
+
+  // ---------- TV'nin ikinci tarayıcısı ----------
+  // Site sayfanın içinde (iframe) değil, TV alanının üstüne yerleşen ayrı bir WebView'da açılır: "beni çerçeveye koyma"
+  // kuralı yalnızca çerçeveler için geçerli olduğundan çoğu site açılır. Bu WebView'a köprü verilmez, kamera/mikrofon istemez.
+  @SuppressLint("SetJavaScriptEnabled")
+  void siteOpen(String url) {
+    Uri u = Uri.parse(url);
+    if (u.getScheme() == null || !(u.getScheme().equals("https") || u.getScheme().equals("http"))) return;
+    if (site == null) {
+      site = new WebView(this);
+      site.setBackgroundColor(0xFF000000);
+      WebSettings s = site.getSettings();
+      s.setJavaScriptEnabled(true);
+      s.setDomStorageEnabled(true);
+      s.setMediaPlaybackRequiresUserGesture(false);
+      s.setAllowFileAccess(false);
+      s.setAllowContentAccess(false);
+      s.setGeolocationEnabled(false);
+      s.setSupportMultipleWindows(false); // yeni pencere açan linkler aynı yerde açılsın
+      s.setUseWideViewPort(true);
+      s.setLoadWithOverviewMode(true);
+      s.setBuiltInZoomControls(true);
+      s.setDisplayZoomControls(false);
+      if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(true);
+      CookieManager.getInstance().setAcceptThirdPartyCookies(site, true);
+      site.setWebViewClient(new WebViewClient() {
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+          String sc = r.getUrl().getScheme();
+          return sc == null || !(sc.equals("https") || sc.equals("http")); // uygulama açtıran linkler (intent:, market:) yok sayılır
+        }
+        @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
+          web.evaluateJavascript("window.__lrSiteNav && window.__lrSiteNav(" + JSONObject.quote(url) + ")", null);
+        }
+      });
+      site.setWebChromeClient(new WebChromeClient() {
+        @Override public void onPermissionRequest(PermissionRequest req) {
+          // Yalnızca şifreli video (Widevine); kamera ve mikrofon bu tarayıcıya hiç verilmez
+          for (String r : req.getResources()) if (!r.equals(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) { req.deny(); return; }
+          req.grant(req.getResources());
+        }
+        @Override public void onShowCustomView(View view, CustomViewCallback cb) { showFull(view, cb); }
+        @Override public void onHideCustomView() { exitFull(); }
+      });
+      site.setVisibility(View.GONE);
+      root.addView(site, new FrameLayout.LayoutParams(1, 1));
+    }
+    siteUrl = url; site.loadUrl(url); // tekrarları sayfa tarafı süzer
+  }
+  /** Konum ve boyut sayfanın CSS pikselleriyle gelir (WebView'ın sol üst köşesine göre). */
+  void siteMove(double x, double y, double w, double h, boolean visible) {
+    if (site == null) return;
+    float d = getResources().getDisplayMetrics().density;
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.max(1, (int) Math.round(w * d)), Math.max(1, (int) Math.round(h * d)));
+    lp.leftMargin = (int) Math.round(x * d); lp.topMargin = (int) Math.round(y * d);
+    site.setLayoutParams(lp);
+    site.setVisibility(visible && fullView == null ? View.VISIBLE : View.GONE);
+    if (!visible) site.onPause(); else site.onResume();
+  }
+  void siteClose() {
+    if (site == null) return;
+    if (fullView != null) exitFull();
+    root.removeView(site);
+    site.stopLoading(); site.loadUrl("about:blank"); site.destroy();
+    site = null; siteUrl = null;
+  }
+  boolean siteBack() {
+    if (site != null && site.getVisibility() == View.VISIBLE && site.canGoBack()) { site.goBack(); return true; }
+    return false;
   }
 
   private void exitFull() {
@@ -255,7 +331,9 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() { goBack(); } // Android 12 ve öncesi; 13+ OnBackInvokedCallback
   private void goBack() {
     if (fullView != null) { exitFull(); return; }
+    if (siteBack()) return;
     web.evaluateJavascript("window.__lrBack ? window.__lrBack() : false", (r) -> { if (!"true".equals(r)) moveTaskToBack(true); });
   }
   @Override protected void onPause() { super.onPause(); WidgetWorker.runNow(this); }
+  @Override protected void onDestroy() { siteClose(); super.onDestroy(); }
 }

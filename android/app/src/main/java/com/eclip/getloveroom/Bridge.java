@@ -133,6 +133,12 @@ public class Bridge {
     return want != null && want.equals(s) && System.currentTimeMillis() - at < 15 * 60_000;
   }
 
+  /** TV'nin ikinci tarayıcısı (yalnızca mesaj kanalıyla: eski WebView'lerde site iframe'de açılmaya devam eder). */
+  private void ui(java.util.function.Consumer<MainActivity> f) {
+    MainActivity a = act.get();
+    if (a != null) a.runOnUiThread(() -> f.accept(a));
+  }
+
   /** Güvenli mesaj kanalından gelen istek: { m: metot, a: [argümanlar] }. */
   void handle(String json) {
     try {
@@ -151,6 +157,9 @@ public class Bridge {
         case "review": review(); break;
         case "saveImage": if (!saveImage(a.optString(0), a.optString(1))) Toast.makeText(ctx, R.string.save_failed, Toast.LENGTH_SHORT).show(); break;
         case "shareImage": shareImage(a.optString(0), a.optString(1), a.optString(2)); break;
+        case "siteOpen": { String u = a.optString(0); ui((m) -> m.siteOpen(u)); break; }
+        case "siteMove": { double x = a.optDouble(0), y = a.optDouble(1), w = a.optDouble(2), h = a.optDouble(3); boolean v = a.optBoolean(4); ui((m) -> m.siteMove(x, y, w, h, v)); break; }
+        case "siteClose": ui(MainActivity::siteClose); break;
         default: break;
       }
     } catch (Exception ignored) { }
