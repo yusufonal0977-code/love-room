@@ -117,7 +117,9 @@ export function createTV(ctx) {
   const nativeBar = h('div', { class: 'nativebar', hidden: true }, nbHost, nbCount, nbShare,
     h('button', { class: 'link', onclick: () => set(live.ref('tv/count'), now() + 3500) }, '3-2-1'));
   window.__lrSiteNav = (url) => { nativeNav = String(url || ''); nbShare.hidden = !nativeNav || nativeNav === (state?.page || state?.src); };
-  const box = h('div', { class: 'tvbox', hidden: true }, ytHost, file, web, screen, webCard, webHint, nativeBar, join, count, tapZone);
+  // Odadaki küçük TV'de site gösterilmez (ayrı tarayıcı sinema modunda açılır): ne yapılacağını söyleyen kart
+  const nativeHint = h('div', { class: 'tvnative', hidden: true }, h('b', {}, 'Site sinema modunda açılır'), h('span', {}, 'Dokun'));
+  const box = h('div', { class: 'tvbox', hidden: true }, ytHost, file, web, screen, webCard, webHint, nativeBar, nativeHint, join, count, tapZone);
   document.getElementById('tvLayer').append(box);
   // Ekran paylaşımında Discord'daki gibi yayın çubuğu: kim yayında, çözünürlük/fps, ses, kalite, tam ekran
   const liveBar = liveOverlay(box, () => screen, {
@@ -193,7 +195,7 @@ export function createTV(ctx) {
     cbar.hidden = !on;
     if (on && game.me.scene !== 'salon') { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 300); }
     else if (on && game.me.seat < 0) { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 100); }
-    if (on && wantTheater()) setTheater(true, false);
+    if (on && (wantTheater() || nativeOn)) setTheater(true, false);
     updateBar();
   }
   function setFull(on) {
@@ -312,13 +314,15 @@ export function createTV(ctx) {
   }
   function openNative(url) {
     nativeOn = true; nativeBar.hidden = false;
+    // Ayrı tarayıcı düz bir dikdörtgene oturur: odaya yakınlaşan sinema yerine hep sinema salonu düzeni
+    if (cinema && !theater) setTheater(true, false);
     nbHost.textContent = (parseLink(url)?.host || '') + ' · ' + t('uygulamanın tarayıcısında');
     nbShare.hidden = true;
     if (url !== nativeLoaded) { nativeLoaded = url; nativeNav = url; nativeKey = ''; app.siteOpen(url); }
   }
   function closeNative() {
     if (!nativeOn) return;
-    nativeOn = false; nativeLoaded = nativeNav = nativeKey = ''; nativeBar.hidden = true; tryDrm = false;
+    nativeOn = false; nativeLoaded = nativeNav = nativeKey = ''; nativeBar.hidden = true; nativeHint.hidden = true; tryDrm = false;
     app?.siteClose?.();
   }
   /** İkinci tarayıcıda gezinip bulduğun sayfayı partnerine de aç */
@@ -332,6 +336,7 @@ export function createTV(ctx) {
   }
   function placeNative() {
     if (!nativeOn) return;
+    nativeHint.hidden = cinema || full;
     const vis = !box.hidden && (cinema || full) && !box.classList.contains('away') && !document.querySelector('.modal:not([hidden])') && document.visibilityState === 'visible';
     const r = box.getBoundingClientRect();
     const key = vis ? [r.left, r.top + NBAR, r.width, r.height - NBAR].map(Math.round).join(',') : 'off';
@@ -374,7 +379,7 @@ export function createTV(ctx) {
   live.on('tv', (v) => {
     const prev = state;
     state = v;
-    if (v && prev !== undefined && prev?.src !== v.src && v.by !== uid) toast(t('{name} TV\'de bir şey açtı', { name: ctx.partnerName() }));
+    if (v && prev !== undefined && prev?.src !== v.src && v.by !== uid) toast(t(useNative(v) && !cinema ? '{name} TV\'de bir site açtı. Sinema modunda izleyebilirsin' : '{name} TV\'de bir şey açtı', { name: ctx.partnerName() }));
     if (v?.wait && v.wait !== uid && prev?.wait !== v.wait) toast(t('{name} tarafında video yükleniyor, birlikte bekliyorsunuz…', { name: ctx.partnerName() }), 3500);
     if (v?.count && v.count !== prev?.count) countdown(v.count);
     applyState();

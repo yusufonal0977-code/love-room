@@ -163,6 +163,23 @@ body.theater .thside .quick button { white-space: nowrap; font-size: 15px; flex:
 .nativebar .nbcount { color: var(--sun); font-weight: 700; font-size: 16px; }
 .nativebar button { padding: 2px 4px; font-size: 12px; white-space: nowrap; }
 .tvbox:not(.incinema):not(.full) .nativebar { display: none; }
+.tvnative { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center; text-align: center; padding: 4px; background: #0d0b07; color: var(--ink); font-size: clamp(7px, 1.1vw, 12px); line-height: 1.2; pointer-events: none; }
+.tvnative b { color: var(--sun); font-weight: 600; }
+.tvnative span { opacity: .8; }
+/* Telefon yatay: filme daha çok yer; kameralar küçük, sohbet altta */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.theater { --ths: clamp(190px, 27vw, 250px); --thbar: 74px; }
+  .tvbox.theater { left: max(8px, env(safe-area-inset-left)) !important; top: max(8px, env(safe-area-inset-top)) !important; width: calc(100% - var(--ths) - max(8px, env(safe-area-inset-left)) - 20px) !important; height: calc(100% - var(--thbar) - max(8px, env(safe-area-inset-top))) !important; border-radius: 10px; }
+  .thside { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 6px; }
+  .thcams { gap: 6px; }
+  .thcam { border-radius: 10px; aspect-ratio: 4 / 3; }
+  .thcamon { padding: 4px 8px; font-size: 12px; }
+  body.theater .cinebar { bottom: max(6px, env(safe-area-inset-bottom)); padding: 5px 8px; gap: 4px; }
+  body.theater .cinebar .cinfo { display: none; }
+  body.theater .cbtns button { width: 38px; height: 36px; }
+  body.theater .thside .chatpanel .chathead { padding: 6px 10px 2px; }
+  body.theater .thside .quick { display: none; }
+}
 /* Telefon dik: film üstte, altında kameralar ve sohbet */
 @media (orientation: portrait), (max-width: 700px) {
   body.theater { --thbar: 92px; }
