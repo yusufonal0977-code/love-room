@@ -51,6 +51,8 @@ public class MainActivity extends Activity {
   /** TV'nin ikinci tarayıcısı: gömülmeye izin vermeyen siteler (iframe'de boş kalanlar) burada üst düzey sayfa olarak açılır. */
   private WebView site;
   private String siteUrl;
+  /** Sitedeki videoya (her çerçevede) ulaşan kanallar: oynat/durdur/sar komutları buradan gider */
+  private final java.util.List<androidx.webkit.JavaScriptReplyProxy> vids = new java.util.concurrent.CopyOnWriteArrayList<>();
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override protected void onCreate(Bundle b) {
@@ -154,7 +156,7 @@ public class MainActivity extends Activity {
         + "canPinWidget:function(){return !!st.canPin},pinWidget:function(k){p('pinWidget',[k]);return !!st.canPin},"
         + "version:function(){return st.version},saveImage:function(d,n){p('saveImage',[String(d),n]);return true},"
         + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true},review:function(){p('review',[])},"
-        + "siteOpen:function(u){p('siteOpen',[String(u)])},siteMove:function(x,y,w,h,v){p('siteMove',[+x,+y,+w,+h,!!v])},siteClose:function(){p('siteClose',[])}};})();";
+        + "siteVideo:function(c){p('siteVideo',[String(c)])},siteOpen:function(u){p('siteOpen',[String(u)])},siteMove:function(x,y,w,h,v){p('siteMove',[+x,+y,+w,+h,!!v])},siteClose:function(){p('siteClose',[])}};})();";
     shim = WebViewCompat.addDocumentStartJavaScript(web, js, ORIGINS);
   }
 
@@ -191,7 +193,23 @@ public class MainActivity extends Activity {
       s.setDisplayZoomControls(false);
       if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(true);
       CookieManager.getInstance().setAcceptThirdPartyCookies(site, true);
+      // Video eşleme: her çerçeveye küçük bir betik; sitedeki en büyük videonun oynat/durdur/sar hareketleri sayfaya bildirilir
+      if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+        Set<String> any = Collections.singleton("*");
+        WebViewCompat.addWebMessageListener(site, "LRVid", any, (v, msg, origin, main, reply) -> {
+          String d = msg.getData();
+          if (d == null || d.length() > 200) return;
+          if (d.equals("{\"t\":\"hi\"}")) { vids.add(reply); return; }
+          web.evaluateJavascript("window.__lrSiteVideo&&window.__lrSiteVideo(" + JSONObject.quote(d) + ")", null);
+        });
+        try (java.io.InputStream in = getAssets().open("vid.js")) {
+          java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+          while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+          WebViewCompat.addDocumentStartJavaScript(site, bo.toString("UTF-8"), any);
+        } catch (Exception ignored) { }
+      }
       site.setWebViewClient(new WebViewClient() {
+        @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) { vids.clear(); }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
           String sc = r.getUrl().getScheme();
           return sc == null || !(sc.equals("https") || sc.equals("http")); // uygulama açtıran linkler (intent:, market:) yok sayılır
@@ -231,6 +249,7 @@ public class MainActivity extends Activity {
     site.stopLoading(); site.loadUrl("about:blank"); site.destroy();
     site = null; siteUrl = null;
   }
+  void siteVideo(String cmd) { for (androidx.webkit.JavaScriptReplyProxy p : vids) { try { p.postMessage(cmd); } catch (Exception ignored) { } } }
   boolean siteBack() {
     if (site != null && site.getVisibility() == View.VISIBLE && site.canGoBack()) { site.goBack(); return true; }
     return false;

@@ -116,7 +116,31 @@ export function createTV(ctx) {
   const nbShare = h('button', { class: 'link', hidden: true, onclick: () => shareNav() }, 'Bu sayfayı ortak yap');
   const nativeBar = h('div', { class: 'nativebar', hidden: true }, nbHost, nbCount, nbShare,
     h('button', { class: 'link', onclick: () => set(live.ref('tv/count'), now() + 3500) }, '3-2-1'));
-  window.__lrSiteNav = (url) => { nativeNav = String(url || ''); nbShare.hidden = !nativeNav || nativeNav === (state?.page || state?.src); };
+  // Gezinme kendiliğinden ortak olur: biri başka sayfaya geçince partneri de aynı sayfaya gelir (açılıştaki yönlendirmeler sayılmaz)
+  let navQuiet = 0, navT = 0;
+  window.__lrSiteNav = (url) => {
+    nativeNav = String(url || '');
+    const same = !nativeNav || nativeNav === (state?.page || state?.src);
+    nbShare.hidden = same;
+    clearTimeout(navT);
+    if (!same && nativeOn && Date.now() > navQuiet) navT = setTimeout(() => { if (nativeOn && nativeNav !== (state?.page || state?.src)) shareNav(true); }, 1500);
+  };
+  // Sitedeki video: oynat/durdur/sar ikinizde aynı anda
+  let svApplied = 0;
+  window.__lrSiteVideo = (raw) => {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!nativeOn) return;
+    if (m.t === 'ready') { if (svLast) sendSv(svLast); return; }
+    if (Date.now() < svApplied) return; // bizim gönderdiğimiz komutun yankısı
+    set(live.ref('tvSv'), { p: +m.p || 0, s: m.s ? 1 : 0, at: serverTimestamp(), by: uid });
+  };
+  let svLast = null;
+  function sendSv(v) {
+    const p = (+v.p || 0) + (v.s && typeof v.at === 'number' ? Math.max(0, (now() - v.at) / 1000) : 0);
+    svApplied = Date.now() + 1200;
+    app?.siteVideo?.(JSON.stringify({ p, s: v.s ? 1 : 0 }));
+  }
+  live.on('tvSv', (v) => { svLast = v || null; if (v && v.by !== uid && nativeOn) sendSv(v); });
   // Odadaki küçük TV'de site gösterilmez (ayrı tarayıcı sinema modunda açılır): ne yapılacağını söyleyen kart
   const nativeHint = h('div', { class: 'tvnative', hidden: true }, h('b', {}, 'Site sinema modunda açılır'), h('span', {}, 'Dokun'));
   const box = h('div', { class: 'tvbox', hidden: true }, ytHost, file, web, screen, webCard, webHint, nativeBar, nativeHint, join, count, tapZone);
@@ -318,7 +342,7 @@ export function createTV(ctx) {
     if (cinema && !theater) setTheater(true, false);
     nbHost.textContent = (parseLink(url)?.host || '') + ' · ' + t('uygulamanın tarayıcısında');
     nbShare.hidden = true;
-    if (url !== nativeLoaded) { nativeLoaded = url; nativeNav = url; nativeKey = ''; app.siteOpen(url); }
+    if (url !== nativeLoaded) { nativeLoaded = url; nativeNav = url; nativeKey = ''; navQuiet = Date.now() + 4000; svLast = null; app.siteOpen(url); }
   }
   function closeNative() {
     if (!nativeOn) return;
@@ -326,13 +350,14 @@ export function createTV(ctx) {
     app?.siteClose?.();
   }
   /** İkinci tarayıcıda gezinip bulduğun sayfayı partnerine de aç */
-  function shareNav() {
+  function shareNav(auto) {
     const p = parseLink(nativeNav);
     if (!p || !state) return;
     nativeLoaded = nativeNav; // kendi tarafın zaten bu sayfada
     publish({ kind: 'web', src: p.src, page: p.page || p.src, title: p.host, embed: !!p.embed, blocked: !!p.blocked, playing: false, pos: 0 });
     nbShare.hidden = true;
-    toast(t('Bu sayfa {name} için de açıldı', { name: ctx.partnerName() }));
+    set(live.ref('tvSv'), null);
+    if (!auto) toast(t('Bu sayfa {name} için de açıldı', { name: ctx.partnerName() }));
   }
   function placeNative() {
     if (!nativeOn) return;
