@@ -2,6 +2,7 @@
 //
 // live/{rid}/hunger/{uid} = tokluk (0-100). Evde geçen her dakika azalır (yaklaşık 4 saatte biter).
 // live/{rid}/cook = { r, s, A, B, pts, max, prog, at, done, stars }
+// live/{rid}/realcook = { i, at, done: {uid: ts} }  gerçek mutfak: ikiniz de aynı tarifi kendi evinizde, aynı anda pişirirsiniz
 // live/{rid}/fridge/{at} = { r, stars, n, at }  pişen yemek buzdolabına girer (n porsiyon); acıkınca biriniz yer
 //   Tarif aşamalarla ilerler. A (hazırlık: doğrama, malzemeleri doğru sırayla koyma) yemeği başlatan,
 //   B (ocak: karıştırma, pişirme süresini tutturma) partner; partner yoksa hepsini başlatan yapar.
@@ -59,12 +60,24 @@ export const RECIPES = {
     { k: 'plate', who: 'B', items: ['Maydanoz', 'Limon'], n: 5 },
   ] },
 };
+// Gerçek mutfakta, az malzemeyle ve kısa sürede yapılabilen tarifler
+export const REAL_RECIPES = [
+  { name: 'Menemen', dk: 15, mal: '2 yumurta, 1 domates, 1 sivri biber, tereyağı, tuz', adim: ['Biberi doğra, tereyağında 2 dakika çevir.', 'Domatesi doğra, suyunu çekene kadar pişir.', 'Yumurtaları kır, hafifçe karıştır ve tuzla.'] },
+  { name: 'Kaşarlı tost', dk: 10, mal: '2 dilim ekmek, kaşar peyniri, tereyağı', adim: ['Ekmeklerin dışına ince tereyağı sür.', 'Arasına kaşarı koy.', 'Tavada iki yüzü kızarana kadar bastırarak pişir.'] },
+  { name: 'Yumurtalı ekmek', dk: 10, mal: '2 dilim bayat ekmek, 1 yumurta, biraz süt, tuz, yağ', adim: ['Yumurtayı sütle çırp, tuz ekle.', 'Ekmekleri karışıma iki yüzüyle batır.', 'Kızgın yağda iki yüzünü kızart.'] },
+  { name: 'Muzlu pankek', dk: 15, mal: '1 olgun muz, 2 yumurta, bir tutam tarçın', adim: ['Muzu çatalla ez.', 'Yumurtaları ve tarçını ekleyip çırp.', 'Yağlanmış tavada küçük küçük, iki yüzünü pişir.'] },
+  { name: 'Kupada kek', dk: 5, mal: '4 kaşık un, 3 kaşık şeker, 2 kaşık kakao, 3 kaşık süt, 2 kaşık sıvı yağ, 1 yumurta', adim: ['Hepsini büyük bir kupada çatalla karıştır.', 'Mikrodalgada 90 saniye pişir.', 'Bir dakika beklet, sıcakken ye.'] },
+  { name: 'Yoğurtlu makarna', dk: 15, mal: 'Makarna, yoğurt, 1 diş sarımsak, tereyağı, pul biber', adim: ['Makarnayı tuzlu suda haşla, süz.', 'Yoğurdu ezilmiş sarımsakla karıştır, makarnanın üstüne dök.', 'Tereyağında pul biberi kızdır, üstüne gezdir.'] },
+  { name: 'Sıcak çikolata', dk: 5, mal: '1 su bardağı süt, 2 kare bitter çikolata, 1 tatlı kaşığı şeker', adim: ['Sütü kısık ateşte ısıt.', 'Çikolatayı ve şekeri ekleyip eriyene kadar karıştır.', 'Kupaya dök, ekranın karşısında tokuşturun.'] },
+  { name: 'Peynirli omlet', dk: 10, mal: '2 yumurta, biraz süt, beyaz peynir, tuz, karabiber', adim: ['Yumurtayı sütle çırp, tuzla.', 'Tereyağlı tavaya dök, kenarları pişince peyniri ufala.', 'İkiye katla, bir dakika daha pişir.'] },
+];
 const FRIDGE_MAX = 8;
 const TIME_MAX = 10; // pişirme çubuğu 10 sn'de dolar; sonrası yanık
 const STAGE_NAME = { chop: 'Doğra', order: 'Sırayla koy', stir: 'Karıştır', time: 'Süreyi tuttur', knead: 'Yoğur', season: 'Baharatla', flip: 'Çevir', plate: 'Süsle' };
 
 export function createKitchen(ctx) {
   const { live, uid } = ctx;
+  let real = null, realTimer = 0, realDoneKey = '';
   let hunger = {}, cook = null, body = null, stop = null, raf = 0, lastMeal = 0, fridge = {}, targets = [];
   const myHunger = () => hunger[uid] ?? 100;
   const chip = h('span', { class: 'chip hunger', title: t('Tokluk') });
@@ -81,6 +94,45 @@ export function createKitchen(ctx) {
     if (v < 25 && !warned) { warned = true; toast(t('Acıktın. Mutfakta birlikte bir şeyler pişirin!'), 5000); }
     if (v >= 25) warned = false;
   }, 60_000);
+
+  // ---------- Gerçek mutfak ----------
+  live.on('realcook', (v) => {
+    real = v;
+    const d = real?.done || {}, pu = ctx.partnerUid();
+    const both = real?.at && d[uid] && (!pu || d[pu]);
+    // İkiniz de bitirdiniz: gerçekten yediniz, evdeki tokluk da dolsun (her tarif bir kez)
+    if (both && realDoneKey !== String(real.at)) { realDoneKey = String(real.at); set(live.ref(`hunger/${uid}`), 100); ctx.onAward?.(); }
+    if (body && !cook) render();
+  });
+  const pickReal = () => { let i; do i = Math.floor(Math.random() * REAL_RECIPES.length); while (REAL_RECIPES.length > 1 && i === real?.i); return set(live.ref('realcook'), { i }); };
+  function realBox() {
+    const r = REAL_RECIPES[(real.i ?? 0) % REAL_RECIPES.length];
+    const d = real.done || {}, pu = ctx.partnerUid();
+    const box = h('div', { class: 'realcook' },
+      h('div', { class: 'rc-head' }, h('b', {}, t(r.name)), h('span', { class: 'small' }, t('Yaklaşık {n} dakika', { n: r.dk }))),
+      h('p', { class: 'small' }, h('b', {}, t('Malzemeler')), ': ', t(r.mal)),
+      h('ol', {}, ...r.adim.map((a) => h('li', {}, t(a)))));
+    if (!real.at) {
+      box.append(h('p', { class: 'small' }, 'İkiniz de malzemeleri hazırlayın. Hazır olunca başlayın: sayaç ikinizde birden başlar.'),
+        h('div', { class: 'row wrap' },
+          h('button', { class: 'primary', onclick: () => update(live.ref('realcook'), { at: now(), done: null }) }, 'Başlayalım'),
+          h('button', { onclick: pickReal }, 'Başka tarif'),
+          h('button', { class: 'link', onclick: () => set(live.ref('realcook'), null) }, 'Vazgeç')));
+      return box;
+    }
+    const clock = h('div', { class: 'rc-clock' });
+    const upd = () => { const s = Math.max(0, Math.floor((now() - real.at) / 1000)); clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+    upd(); clearInterval(realTimer); realTimer = setInterval(() => { if (!document.body.contains(clock)) clearInterval(realTimer); else upd(); }, 1000);
+    const both = d[uid] && (!pu || d[pu]);
+    box.append(clock);
+    if (both) box.append(h('p', { class: 'center' }, 'İkiniz de bitirdiniz. Afiyet olsun!'), h('p', { class: 'small center' }, 'Tabaklarınızı fotoğraf kabininde yan yana çekebilirsiniz.'),
+      h('div', { class: 'row center' }, h('button', { class: 'primary', onclick: pickReal }, 'Yeni tarif'), h('button', { class: 'link', onclick: () => set(live.ref('realcook'), null) }, 'Kapat')));
+    else box.append(
+      h('p', { class: 'small center' }, pu ? (d[pu] ? t('{name} bitirdi', { name: ctx.partnerName() }) : t('{name} hâlâ pişiriyor', { name: ctx.partnerName() })) : ''),
+      h('div', { class: 'row center' }, d[uid] ? h('span', { class: 'small' }, 'Sen bitirdin, bekleniyor…') : h('button', { class: 'primary', onclick: () => set(live.ref(`realcook/done/${uid}`), now()) }, 'Ben bitirdim'),
+        h('button', { class: 'link', onclick: () => set(live.ref('realcook'), null) }, 'Vazgeç')));
+    return box;
+  }
 
   // ---------- Yemek ----------
   live.on('cook', (v) => {
@@ -192,11 +244,13 @@ export function createKitchen(ctx) {
     const g = canvas.getContext('2d');
     body.append(hungerTxt, canvas);
     const c = cook;
+    if (!c && real) { canvas.remove(); body.append(h('h3', {}, 'Gerçek mutfak'), realBox()); return; }
     if (!c || c.done) {
       drawCounter(g, c);
       if (c?.done) body.append(h('p', { class: 'center' }, t('{dish} hazır! {n}/3 yıldız', { dish: t(RECIPES[c.r].name), n: c.stars || 1 })),
         fridge[c.at] ? h('div', { class: 'row center' }, h('button', { class: 'primary', onclick: () => eat(String(c.at)) }, 'Şimdi ye'), h('button', { onclick: () => set(live.ref('cook'), null) }, 'Buzdolabında kalsın')) : null);
       body.append(fridgeBox());
+      if (!c) body.append(h('div', { class: 'realcook teaser' }, h('b', {}, 'Gerçek mutfak'), h('p', { class: 'small' }, 'Uygulama size basit bir tarif seçer, ikiniz de kendi mutfağınızda aynı anda pişirirsiniz.'), h('button', { onclick: pickReal }, 'Gerçekten birlikte pişirelim')));
       body.append(h('p', { class: 'small center' }, t('Bir tarif seçin. Biriniz hazırlar (doğrar, malzemeleri sırayla koyar), diğeriniz ocağa bakar (karıştırır, pişirme süresini tutturur). Ne kadar iyi yaparsanız o kadar doyarsınız.')),
         h('div', { class: 'opts recipes' }, ...Object.entries(RECIPES).map(([id, r]) => h('button', { class: 'tile', onclick: () => start(id) }, h('b', {}, t(r.name)), h('small', {}, r.stages.map((s) => t(STAGE_NAME[s.k])).join(' → '))))));
       return;
@@ -344,5 +398,5 @@ export function createKitchen(ctx) {
     }
   }
 
-  return { open, hunger: (who) => (who === 'me' ? myHunger() : hunger[ctx.partnerUid()] ?? 100), stop: () => clearInterval(tick) };
+  return { open, hunger: (who) => (who === 'me' ? myHunger() : hunger[ctx.partnerUid()] ?? 100), stop: () => { clearInterval(tick); clearInterval(realTimer); } };
 }
