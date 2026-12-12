@@ -542,6 +542,10 @@ body.cinema .chatpanel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 1
 .pethead { display: flex; gap: 12px; align-items: center; }
 .petprev { width: 112px; height: 91px; image-rendering: pixelated; background: radial-gradient(circle, #2b2410, #15120b); border-radius: 14px; flex: none; }
 .petacts button { flex: 1 1 auto; }
+.opts .inv i { display: block; font-style: normal; font-size: 11px; color: var(--sun); }
+.giftpic { display: block; width: 100%; max-width: 384px; margin: 0 auto 10px; image-rendering: pixelated; border-radius: 10px; }
+.giftrow { flex-wrap: wrap; gap: 8px; }
+.giftrow button.sel { border-color: var(--sun); background: #2b2410; color: var(--sun); }
 .opts button:disabled { opacity: .45; }
 .check { display: flex !important; justify-content: flex-start !important; gap: 8px; align-items: center; }
 .check input { width: 20px; height: 20px; accent-color: var(--sun); }

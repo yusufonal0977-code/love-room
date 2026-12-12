@@ -135,36 +135,6 @@ export function drawSled(g, x, y, t) {
   g.drawImage(sled((t * 5 | 0) % 2), x, y);
 }
 
-// ---------- Karakter şapkası ----------
-const hats = new WeakMap(); // karakter karesi → şapka (her kare bir kez ölçülür)
-/** Karakter karesinin başına oturan kırmızı şapka: başın genişliği resimden ölçülür, ucu flop yönüne (1 sağ, -1 sol) düşer. */
-function hatOf(img, flop) {
-  let o = hats.get(img);
-  if (o?.[flop]) return o[flop];
-  const iw = img.width, d = img.getContext('2d').getImageData(0, 0, iw, 9).data, on = (x, y) => d[(y * iw + x) * 4 + 3] > 0;
-  let top = 0, x0 = 0, x1 = iw - 1;
-  while (top < 4 && ![...Array(iw).keys()].some((x) => on(x, top))) top++;
-  while (x0 < x1 && !on(x0, top + 3)) x0++;
-  while (x1 > x0 && !on(x1, top + 3)) x1--;
-  const w = x1 - x0 + 1, half = (w >> 1) - 1, cx = 5 + (w >> 1), N = 9, H = N + 5;
-  const c = document.createElement('canvas'); c.width = w + 11; c.height = H;
-  const g = c.getContext('2d'), k = RED, cone = [];
-  for (let i = 0; i < N; i++) { const q = i / (N - 1), hw = Math.max(1, Math.round(half * (1 - q ** 1.15))); cone.push([cx - hw + Math.round(flop * q * q * (half - 1)), H - 5 - i, hw * 2]); }
-  const tip = cone[N - 1], tx = tip[0] + (flop > 0 ? 2 : -3), ty = tip[1];
-  cone.forEach(([x, y, n]) => R(g, x - 1, y - 1, n + 2, 3, OUT)); // dış hat
-  R(g, tx - 1, ty, 5, 3, OUT); R(g, tx, ty - 1, 3, 5, OUT);
-  cone.forEach(([x, y, n]) => { R(g, x, y, n, 1, k.m); R(g, x, y, Math.max(1, n >> 2), 1, k.h); R(g, x + n - Math.max(1, n >> 2), y, Math.max(1, n >> 2), 1, k.d); });
-  R(g, tx, ty, 3, 3, SNOW); R(g, tx + 2, ty + 2, 1, 1, '#d8c8b0'); // ponpon
-  R(g, 5, H - 4, w, 4, OUT); R(g, 4, H - 3, w + 2, 2, OUT); R(g, 5, H - 3, w, 2, SNOW); R(g, 6, H - 2, w - 2, 1, '#ead9c0'); R(g, 6, H - 3, w >> 1, 1, '#ffffff'); // kürk
-  hats.set(img, o = { ...o, [flop]: { c, dx: x0 - 5, dy: top + 4 - H, up: H - 4 - top } });
-  return o[flop];
-}
-/** Karakteri (x, y) konumuna çizilen karenin üstüne şapka koyar; şapkanın başın üstünde kapladığı yüksekliği döndürür. */
-export function drawHat(g, img, x, y, flop = 1) { const o = hatOf(img, flop); g.drawImage(o.c, x + o.dx, y + o.dy); return o.up; }
-
-/** Şapkanın başın üstünde kapladığı yükseklik (etiket ve balonlar bunun üstüne konur). */
-export const hatUp = (img) => hatOf(img, 1).up;
-
 const wall = (draw) => ({ id: 'xwall', y: -2000, draw: (g, { t }) => draw(g, t) });
 /** Oda → yılbaşında eklenen eşyalar (scenes.js'teki props biçiminde). */
 export const XMAS_PROPS = {
@@ -178,6 +148,12 @@ export const XMAS_PROPS = {
   yatak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t)), gifts(38, 82, 1)],
   mutfak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t)), gifts(8, 72, 0)],
   balkon: [wall((g, t) => { const s = sledAt(Date.now() / 1000); if (s) drawSled(g, s.x, s.y, t); snow(g, t); }), gifts(40, 86, 2)],
+};
+/** Hediye kutularının etkileşim noktaları (features/gift.js). */
+const box = (x, y, dx = 0) => ({ id: 'gift', prop: 'xgift', x: x + 11 + dx, y: y + 8, hit: [x, y - 15, 23, 17], label: () => 'Hediyeyi aç' });
+export const XMAS_SPOTS = {
+  salon: [box(38, 60), { id: 'gift', prop: 'xtree', x: 26, y: 86, hit: [2, 66, 26, 16], label: () => 'Hediyeyi aç' }],
+  somine: [box(123, 68)], hobi: [box(38, 68)], yatak: [box(38, 82)], mutfak: [box(8, 72)], balkon: [box(40, 86)],
 };
 export const XMAS_LIGHTS = { salon: ({ t }) => ({ x: 18, y: 54, r: 34 + Math.sin(t * 2), a: 0.7, color: '255,210,130', prop: 'xtree' }),
   balkon: () => { const s = sledAt(Date.now() / 1000); return s && { x: s.x + 34, y: s.y + 9, r: 40, a: 0.85, color: '255,220,150' }; }, // kızak gece de görünsün

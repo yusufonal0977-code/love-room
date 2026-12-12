@@ -8,9 +8,9 @@ import { h } from '../ui.js';
 import { t, locale } from '../i18n.js';
 import { orientKnown } from '../orient.js';
 import { DECOR, DEFAULT_STATE, SCENES, layout } from '../scenes.js';
-import { R, OUT, PANTS, SHIRT, bodyOf, characterSprites, hijabOn } from '../art.js';
+import { R, OUT, PANTS, SHIRT, bodyOf, characterSprites } from '../art.js';
 import { PARQUETS } from '../salon-pix.js';
-import { XMAS_PROPS, drawHat } from '../xmas.js';
+import { XMAS_PROPS } from '../xmas.js';
 import { track } from './metrics.js';
 
 // ---------- Planlı etkinlikler ----------
@@ -19,8 +19,8 @@ import { track } from './metrics.js';
 const DAY = 864e5, SOON = 14;
 const EVENTS = [
   { id: 'yilbasi', from: [12, 25], to: [1, 7],
-    soon: { title: 'Yılbaşı süsleri geliyor', now: 'Işıklı bir ağaç, odalarda hediyeler, ikinize de yılbaşı şapkası. Balkonda kar yağarken gökyüzünden Noel Baba geçecek. Hepsi kendiliğinden gelip gidecek.', pic: (g, s, l) => { room(g, 'salon', s, [0, 0], null, XMAS_PROPS.salon); couple(g, l); } },
-    live: { title: 'Eviniz yılbaşına hazır', now: 'Salonda ışıklı bir ağaç, odalarda hediyeler, başınızda yılbaşı şapkası var. Balkona çıkın: gökyüzünden Noel Baba geçiyor!', cta: 'Ağaca git', pic: (g, s, l) => { room(g, 'salon', s, [0, 0]); couple(g, l); }, run: (c) => c.game.goto('salon', 44, 88) } },
+    soon: { title: 'Yılbaşı süsleri geliyor', now: 'Odalara süsler ve hediye kutuları gelecek. Kutuyu açan yılbaşı şapkasını ve Noel Baba kostümünü alacak; yalnızca bu günlerde alınır, hep sende kalır.', pic: (g, s, l) => { room(g, 'salon', s, [0, 0], null, XMAS_PROPS.salon); couple(g, l); } },
+    live: { title: 'Eviniz yılbaşına hazır', now: 'Hediye kutusunu aç: yılbaşı şapkası ve Noel Baba kostümü senin olsun. Yalnızca bu günlerde alınır, hep sende kalır. Balkondan Noel Baba da geçiyor!', cta: 'Hediyeye git', pic: (g, s, l) => { room(g, 'salon', s, [0, 0]); couple(g, l); }, run: (c) => c.game.goto('salon', 44, 88) } },
 ];
 const fmtDay = (d) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(d);
 /** O gün gösterilecek etkinlik kartları. */
@@ -53,7 +53,7 @@ function room(g, id, time, [cx, cy], patch, extra = []) {
 }
 /** Halının üstünde yan yana duran şapkalı çift (yılbaşı kartı). */
 function couple(g, looks) {
-  looks.forEach((l, i) => { const im = characterSprites(l).down, x = 72 + i * 26, y = 90 - im.height; R(g, x + (im.width >> 1) - 5, 89, 10, 2, 'rgba(30,15,5,0.3)'); g.drawImage(im, x, y); if (!hijabOn(l)) drawHat(g, im, x, y, i ? 1 : -1); });
+  looks.forEach((l, i) => { const im = characterSprites({ ...l, hat: 'santa', outfit: i ? l.outfit : 'santa' }).down, x = 72 + i * 26 - 6, y = 90 - im.height; R(g, x + (im.width >> 1) - 5, 89, 10, 2, 'rgba(30,15,5,0.3)'); g.drawImage(im, x, y); });
 }
 /** Sinema salonu düzeni: solda film, sağ üstte iki kamera, altında sohbet. */
 function theater(g, time, looks) {
@@ -148,7 +148,7 @@ export function createNews(ctx, { profile, save }) {
   function show(list, onDone) {
     if (document.querySelector('.tour')) return onDone?.();
     let i = 0, raf = 0, last = 0;
-    const looks = [ctx.myLook(), { ...(ctx.partnerProfile()?.look || { hair: 'long', hairColor: 2 }) }];
+    const looks = [{ ...ctx.myLook(), hat: null }, { ...(ctx.partnerProfile()?.look || { hair: 'long', hairColor: 2 }), hat: null }]; // şapka resimlerin yerleşimini kaydırmasın
     const cv = h('canvas', { width: PW, height: PH }), g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     const tag = h('span', { class: 'newstag' });

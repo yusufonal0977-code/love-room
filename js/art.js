@@ -44,6 +44,18 @@ export const DEFAULT_LOOK = { skin: 1, hair: 'short', hairColor: 1, shirt: 0, pa
 
 // Karakterler tasarımcının çizimlerinden birebir gelir (js/char-data.js, tools/sprites/build_sprites.py).
 // Kıyafet katmanı gövdeyi + kel kafayı + yüzü taşır; saç katmanı kafayı ve sarkan saçı üstüne koyar.
+// Noel Baba kostümü: sade kıyafetin çizimine kürk (w), kemer (k) ve toka (G) işlenir. Hediye kutusundan çıkar (features/gift.js).
+const SUIT = {
+  front: { 16: '....#wwSSSSww#....', 17: '...#CCCwwwwCCC#...', 18: '..#CCCCCwwCCCCC#..', 19: '.#CCCCCCwwCCCCCC#.', 20: '.#CC#CCCwwCCC#CC#.', 21: '.#ww#kkkGGkkk#ww#.', 22: '.#SS#CCCwwCCC#SS#.', 23: '..###wwwwwwww###..', 28: '....#www##www#....', 29: '....#kkk##kkk#....' },
+  back: { 16: '....#wwwwwwww#....', 21: '.#ww#kkkkkkkk#ww#.', 23: '..###wwwwwwww###..', 28: '....#www##www#....', 29: '....#kkk##kkk#....' },
+  side: { 16: '.....#wwww#......', 17: '....#CCCCww#.....', 18: '....#CCCCww#.....', 19: '....#CC#CCw##....', 20: '...#CCC#CCw#C#...', 21: '...#www#kkG#w#...', 22: '...#SSS#CCw#S#...', 23: '....###wwww##....', 28: '.....#wwww#w#....', 29: '.....#kkkkk#.....' },
+};
+CHAR_DATA.outfits.santa = { views: {}, pal: {} };
+for (const [v, rows] of Object.entries(SUIT)) {
+  const base = CHAR_DATA.outfits.basic.views[v];
+  CHAR_DATA.outfits.santa.views[v] = { ...base, rows: base.rows.map((q, i) => rows[i] || q) };
+  Object.assign(CHAR_DATA.outfits.santa.pal, { [`${v}:C`]: '#d8302c', [`${v}:P`]: '#b82823', [`${v}:w`]: '#fff6e8', [`${v}:k`]: '#2b2024', [`${v}:G`]: '#ffc93c' });
+}
 export const OUTFIT_IDS = Object.keys(CHAR_DATA.outfits);
 const LINE = '#000000';
 const LEGACY_HAIR = { bun: 'short' };
@@ -160,7 +172,7 @@ function paint(L, look, mapRow = (r) => r) {
   const g = c.getContext('2d');
   rows.forEach((r, y) => r.forEach((ch, x) => {
     if (ch === '.') return;
-    let fill = col[ch];
+    let fill = L.src[y]?.[x] !== 'h' && L.outfit.pal[`${L.view}:${ch}`] || col[ch]; // kıyafet kendi rengini dayatabilir (kostüm)
     if (!fill) fill = L.src[y]?.[x] === 'h' ? L.hair.blush : L.outfit.pal[`${L.view}:${ch}`];
     R(g, x, y, 1, 1, fill || LINE);
   }));
@@ -214,6 +226,27 @@ function breathe(g) {
   return out;
 }
 
+/** Karakter karesinin başına kırmızı yılbaşı şapkası oturtur: başın genişliği resimden ölçülür, ucu flop yönüne (1 sağ, -1 sol) düşer. */
+function capped(img, flop) {
+  const iw = img.width, d = img.getContext('2d').getImageData(0, 0, iw, 9).data, on = (x, y) => d[(y * iw + x) * 4 + 3] > 0;
+  let top = 0, x0 = 0, x1 = iw - 1;
+  while (top < 4 && ![...Array(iw).keys()].some((x) => on(x, top))) top++;
+  while (x0 < x1 && !on(x0, top + 3)) x0++;
+  while (x1 > x0 && !on(x1, top + 3)) x1--;
+  const w = x1 - x0 + 1, half = (w >> 1) - 1, N = 9, H = N + 5, PAD = 6, UP = H - 4;
+  const c = document.createElement('canvas'); c.width = iw + PAD * 2; c.height = img.height + UP; // tüm karelerde aynı boy: etiketler oynamaz
+  const g = c.getContext('2d'); g.drawImage(img, PAD, UP); g.translate(PAD + x0 - 5, top);
+  const cx = 5 + (w >> 1), cone = [];
+  for (let i = 0; i < N; i++) { const q = i / (N - 1), hw = Math.max(1, Math.round(half * (1 - q ** 1.15))); cone.push([cx - hw + Math.round(flop * q * q * (half - 1)), H - 5 - i, hw * 2]); }
+  const tip = cone[N - 1], tx = tip[0] + (flop > 0 ? 2 : -3), ty = tip[1];
+  cone.forEach(([x, y, n]) => R(g, x - 1, y - 1, n + 2, 3, OUT)); // dış hat
+  R(g, tx - 1, ty, 5, 3, OUT); R(g, tx, ty - 1, 3, 5, OUT);
+  cone.forEach(([x, y, n]) => { const e = Math.max(1, n >> 2); R(g, x, y, n, 1, '#d8403a'); R(g, x, y, e, 1, '#ea9693'); R(g, x + n - e, y, e, 1, '#ad332e'); });
+  R(g, tx, ty, 3, 3, '#fff6e8'); R(g, tx + 2, ty + 2, 1, 1, '#d8c8b0'); // ponpon
+  R(g, 5, H - 4, w, 4, OUT); R(g, 4, H - 3, w + 2, 2, OUT); R(g, 5, H - 3, w, 2, '#fff6e8'); R(g, 6, H - 2, w - 2, 1, '#ead9c0'); R(g, 6, H - 3, w >> 1, 1, '#ffffff'); // kürk
+  return c;
+}
+
 const cache = new Map();
 /** Görünüme göre tüm yön karelerini üretir (önbellekli). Duran kare çizimin aynısı; yürürken ayaklar sırayla kalkar. */
 export function characterSprites(look) {
@@ -225,11 +258,15 @@ export function characterSprites(look) {
   set.down = paint(F, look); set.down2 = paint(F, look, step('L')); set.down3 = paint(F, look, step('R'));
   set.up = paint(B, look); set.up2 = paint(B, look, step('L')); set.up3 = paint(B, look, step('R'));
   set.side = paint(S, look); set.side2 = paint(S, look, swing(-1)); set.side3 = paint(S, look, swing(1));
+  const hat = look.hat === 'santa' && !hijabOn(look);
+  if (hat) for (const k of Object.keys(set)) set[k] = capped(set[k], k.startsWith('side') ? -1 : 1);
   set.sideL = mirror(set.side); set.side2L = mirror(set.side2); set.side3L = mirror(set.side3);
   set.downB = paint(F, look, breathe); set.upB = paint(B, look, breathe); set.sideB = paint(S, look, breathe); set.sideBL = mirror(set.sideB);
   set.sit = paint(F, look, seated);
   set.sitBack = paint(B, look, seated);
   set.lie = paint(F, look, (g) => g.slice(0, 18)); // yatakta: yalnızca baş ve omuz yastıkta görünür, gövde yorganın altında
+  if (hat) for (const k of ['downB', 'upB', 'sit', 'sitBack', 'lie']) set[k] = capped(set[k], 1);
+  if (hat) { set.sideB = capped(paint(S, look, breathe), -1); set.sideBL = mirror(set.sideB); }
   set.hugR = set.kissR = set.side;
   set.hugL = set.kissL = set.sideL;
   const main = CHAR_DATA.outfits[look.outfit] ? Object.entries(CHAR_DATA.outfits[look.outfit].pal).find(([k]) => k.startsWith('back:'))?.[1] : null;

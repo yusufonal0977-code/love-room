@@ -35,6 +35,7 @@ import { createKitchen } from './features/kitchen.js';
 import { createSleep } from './features/sleep.js';
 import { trackActivity, track } from './features/metrics.js';
 import { createGoals } from './features/goals.js';
+import { createGift, edition, ITEMS } from './features/gift.js';
 import { burst, sfx, sfxOn, toggleSfx } from './features/juice.js';
 import { createPush, pushConfigured } from './features/push.js';
 import { DONATE_URL } from './config.js';
@@ -350,6 +351,8 @@ async function enterWorld(rid, fresh = false) {
     uid: user.uid, live, call,
     partnerUid, partnerName: pName, partnerTz: () => partnerProfile?.tz, partnerOnline: () => !!partnerP(), partnerCam: () => !!partnerP()?.cam,
     rid, myName: () => profile.name, mySide: () => profile.side ?? 'sun', myLook: () => profile.look ?? DEFAULT_LOOK, isHost,
+    inv: () => (profile.inv ||= {}), // sınırlı eşyalar (features/gift.js)
+    async wear(look) { profile = { ...profile, look }; game.setLook(look, profile.side ?? 'sun', profile.name); await saveProfile(user.uid, { look }); },
     partnerProfile: () => partnerProfile, shared: () => shared,
     screenAudio: $('screenAudio'),
     toggleScreen: null, // alt çubukta tanımlanır
@@ -433,6 +436,7 @@ async function enterWorld(rid, fresh = false) {
   ctx.surprise = createSurprise(ctx);
   ctx.rate = createRate(); ctx.rate.start();
   const draw = createDraw(ctx);
+  const gift = createGift(ctx);
   care = createCare(ctx);
   // Masa başı oyunları (satranç, yapboz): açılır pencere yok, oyun masanın üstünde oynanır
   const tabletop = createTabletop(ctx);
@@ -474,6 +478,7 @@ async function enterWorld(rid, fresh = false) {
       lights: () => toggle('lights'),
       desk: () => toggle('desk'),
       jar: () => life.openJar(),
+      gift: () => gift.open(),
       bowl: () => care.care('food'),
       cat: () => care.openPet(),
       frame: () => photos.openFrame(s.frame),
@@ -771,7 +776,7 @@ async function enterWorld(rid, fresh = false) {
       pc.clearRect(0, 0, 48, 48);
       const img = characterSprites(look).down, b = side === 'moon' ? MOON_BADGE : SUN_BADGE;
       pc.drawImage(img, Math.round(24 - img.width / 2), 47 - img.height);
-      pc.drawImage(b, Math.round(24 - b.width / 2), 47 - img.height - b.height - 1);
+      pc.drawImage(b, Math.round(24 - b.width / 2), Math.max(0, 47 - img.height - b.height - 1));
     };
     const opts = (id, label, items, cur, set, isColor) => {
       const box = $(id);
@@ -792,7 +797,21 @@ async function enterWorld(rid, fresh = false) {
     opts('edHairColor', 'Saç rengi', HAIR, () => look.hairColor, (v) => (look.hairColor = v), true);
     opts('edSkin', 'Ten', SKIN, () => look.skin, (v) => (look.skin = v), true);
     const OUTFIT_NAMES = { basic: 'Sade', tee: 'Tişört', nordic: 'Desenli kazak', nordicPink: 'Pembe kazak', cardigan: 'Hırka', cardiganBeige: 'Bej hırka', sweater: 'Siyah kazak' };
-    opts('edOutfit', 'Kıyafet modeli', OUTFIT_IDS.map((x) => ({ label: OUTFIT_NAMES[x], value: x })), () => look.outfit, (v) => (look.outfit = v));
+    opts('edOutfit', 'Kıyafet modeli', OUTFIT_IDS.filter((x) => x !== 'santa').map((x) => ({ label: OUTFIT_NAMES[x], value: x })), () => look.outfit, (v) => { look.outfit = v; inv(); });
+    // Envanter: etkinlikte alınan sınırlı eşyalar, takılıp çıkarılır
+    let prevOutfit = look.outfit;
+    function inv() {
+      const own = ITEMS.filter((it) => profile.inv?.[it.id]), box = $('edInv');
+      box.hidden = !own.length; box.innerHTML = `<span class="lbl">${t('Envanter')}</span>`;
+      own.forEach((it) => {
+        const b = document.createElement('button'), i = document.createElement('i');
+        b.textContent = t(it.name); i.textContent = t('{year} · sınırlı', { year: edition(profile.inv[it.id]) }); b.append(i);
+        b.className = it.on(look) ? 'inv sel' : 'inv';
+        b.onclick = () => { if (look.outfit !== 'santa') prevOutfit = look.outfit; it.put(look, !it.on(look), prevOutfit); [...$('edOutfit').querySelectorAll('button')].forEach((x, k) => x.classList.toggle('sel', OUTFIT_IDS[k] === look.outfit)); inv(); draw_(); };
+        box.appendChild(b);
+      });
+    }
+    inv();
     opts('edShirt', 'Kıyafet rengi (sade ve tişört)', SHIRT, () => look.shirt, (v) => (look.shirt = v), true);
     opts('edPants', 'Pantolon', PANTS, () => look.pants, (v) => (look.pants = v), true);
     draw_();

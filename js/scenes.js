@@ -7,7 +7,7 @@ import { R, shade } from './art.js';
 import { C, CATALOG, plant } from './decor.js';
 import { drawSomine, drawSomineClock, armchair as pixArmchair, drawBalkon, drawCity, railing, lightChain, candleTable, foosball, poolTable as pixPool, flower as pixFlower, drawHobi, drawHobiDyn, gameTable, drawYatak, drawYatakDyn, blanket as pixBlanket, drawMutfak, drawMutfakDyn, kitchenTable } from './rooms-pix.js';
 import { drawSalon, drawSalonDyn, sofaBack, lamp as pixLamp, jarTable, plant as pixPlant } from './salon-pix.js';
-import { isXmas, XMAS_PROPS, XMAS_LIGHTS } from './xmas.js';
+import { isXmas, XMAS_PROPS, XMAS_SPOTS, XMAS_LIGHTS } from './xmas.js';
 import { chessTable, chessChairN, chessChairS, puzzleTable, puzzleSeats, gameCushions } from './tables-pix.js';
 
 export const W = 192, H = 144, WALL = 50;
@@ -447,7 +447,7 @@ export function layout(sc) {
   const blocks = [...sc.blocks];
   props.forEach((p) => p.block && blocks.push(shift(p.block, p.dx, p.dy)));
   items.forEach((it) => { const b = it.c.block; if (b && !it.c.wall) blocks.push([it.x + b[0], it.y + b[1], b[2], b[3]]); });
-  const spots = sc.spots.map((s) => { const o = off(s.prop); return { ...s, x: s.x + o.dx, y: s.y + o.dy, hit: s.hit && shift(s.hit, o.dx, o.dy) }; });
+  const spots = [...sc.spots, ...((DECOR.xmas && XMAS_SPOTS[sc.id]) || [])].map((s) => { const o = off(s.prop); return { ...s, x: s.x + o.dx, y: s.y + o.dy, hit: s.hit && shift(s.hit, o.dx, o.dy) }; });
   (sc.frames || []).forEach((f) => {
     const o = off(f.id);
     // Duvar eşyası: en arkada çizilir, dekor modunda duvar üzerinde sürüklenir
