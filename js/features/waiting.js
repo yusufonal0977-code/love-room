@@ -4,6 +4,7 @@
 import { h, icon, openSheet, closeSheet, toast } from '../ui.js';
 import { t } from '../i18n.js';
 import { track } from './metrics.js';
+import { sendLink, copyText } from './send.js';
 
 const SEEN = 'lr.waitSeen';
 
@@ -13,17 +14,13 @@ export function createWaiting(ctx, { inviteUrl, life, decor, care, games }) {
     const url = inviteUrl();
     const shareInvite = async () => {
       const text = t('Seni ortak evimize çağırıyorum:');
-      try {
-        if (navigator.share) { await navigator.share({ title: 'Get Love Room', text, url }); track('invite_share'); return; }
-      } catch (e) { if (e?.name === 'AbortError') return; }
-      await navigator.clipboard.writeText(url).catch(() => {});
-      toast(t('Davet linki kopyalandı'));
-      track('invite_copy');
+      const r = await sendLink({ text, url, copied: 'Davet linki kopyalandı' });
+      if (r) track(r === 'copy' ? 'invite_copy' : 'invite_share');
     };
     const step = (ic, title, sub, fn) => h('button', { class: 'hubtile', onclick: () => { closeSheet(); fn(); } }, h('span', { class: 'hi', html: icon(ic) }), h('b', {}, t(title)), h('small', {}, t(sub)));
     b.append(
       h('p', {}, t('Linki partnerine gönder; açınca aynı evde olursunuz. Bu arada evi birlikte yaşanacak hale getirebilirsin.')),
-      h('div', { class: 'invrow waitinv' }, h('div', { class: 'linkbox' }, h('span', {}, url)), h('button', { class: 'primary', onclick: shareInvite }, 'Linki gönder')),
+      h('div', { class: 'invrow waitinv' }, h('div', { class: 'linkbox' }, h('span', {}, url)), h('button', { class: 'mini', title: 'Linki kopyala', html: icon('copy'), onclick: async () => { if (await copyText(url)) { toast(t('Davet linki kopyalandı')); track('invite_copy'); } } }), h('button', { class: 'primary', onclick: shareInvite }, 'Linki gönder')),
       h('div', { class: 'hubgrid' },
         step('heart', 'Partnerine not bırak', 'Geldiğinde mektubu açsın', () => life.openDiary('surprise')),
         step('jar', 'Kavanozdan soru çek', 'Cevabını şimdi yaz', () => life.openJar()),

@@ -749,6 +749,9 @@ button.big { font-size: 20px; padding: 14px 22px; }
 .invrow .linkbox { flex: 1; min-width: 0; padding: 6px 8px; font-size: 11px; display: flex; align-items: center; }
 .invrow .mini { flex: none; width: 44px; padding: 0; display: grid; place-items: center; }
 .invrow .mini .ic { margin: 0; }
+.invrow .send { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+.invrow .send .ic { margin: 0; width: 18px; height: 18px; }
+.sendrow { margin-top: 12px; } .sendrow > * { flex: 1 1 130px; min-height: 44px; display: flex; align-items: center; gap: 8px; justify-content: center; text-align: center; }
 .menugrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .mtile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 3px; min-height: 68px; border-radius: 14px; background: #1d180d; font-size: 11px; line-height: 1.15; text-align: center; }
 .mtile[hidden] { display: none; }
@@ -833,7 +836,7 @@ body:has(.modal:not([hidden])) .ratecard, body.cinema .ratecard { display: none;
 .fbk { padding: 6px 12px; border-radius: 999px; background: #1d180d; border: 1.5px solid var(--line); color: var(--ink); }
 .fbk.sel { border-color: var(--sun); color: var(--sun); }
 /* Partner gelene kadar (waiting.js) */
-.waitinv { margin: 10px 0 14px; }
+.waitinv { margin: 10px 0 14px; display: flex; gap: 8px; align-items: stretch; }
 .waitinv .linkbox { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Yalnızca ekran okuyucu */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

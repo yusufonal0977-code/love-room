@@ -7,6 +7,7 @@
 import { h, icon, openSheet, toast, compressImage } from '../ui.js';
 import { db, push, ref, remove, set, serverTimestamp } from '../fb.js';
 import { t } from '../i18n.js';
+import { sendLink } from './send.js';
 import { DECOR } from '../scenes.js';
 import { APP_URL } from '../config.js';
 
@@ -57,6 +58,7 @@ export function createShowcase(ctx) {
       const box = h('div', { class: 'linkbox' }, link());
       body.append(box, h('div', { class: 'row wrap' },
         h('button', { class: 'primary', onclick: async () => { await navigator.clipboard?.writeText(link()); toast(t('Link kopyalandı')); } }, 'Linki kopyala'),
+        h('button', { class: 'primary', onclick: () => sendLink({ text: t('Bizim evi gez:'), url: link() }) }, 'Gönder'),
         h('button', { onclick: () => publish(withPhotos.checked) }, 'Evin son halini yükle'),
         h('a', { class: 'btn', href: link(), target: '_blank', rel: 'noopener' }, 'Önizle'),
         h('button', { class: 'link', onclick: async () => { await remove(ref(db, `showcase/${id}`)).catch(() => {}); await remove(ref(db, `showcaseRid/${id}`)).catch(() => {}); await remove(live.ref('showcase')); toast(t('Vitrin linki kapatıldı')); } }, 'Linki kapat'),

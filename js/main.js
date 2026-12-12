@@ -30,6 +30,7 @@ import { createPip } from './features/pip.js';
 import { createChat } from './features/chat.js';
 import { createShare } from './features/share.js';
 import { createShowcase } from './features/showcase.js';
+import { sendLink } from './features/send.js';
 import { createKitchen } from './features/kitchen.js';
 import { createSleep } from './features/sleep.js';
 import { trackActivity, track } from './features/metrics.js';
@@ -625,18 +626,9 @@ async function enterWorld(rid, fresh = false) {
   ctx.shareApp = async () => {
     closeSheet();
     const link = inApp() ? PLAY_URL : 'https://getloveroom.com';
-    const text = t('Uzaktaki sevgilinle ortak bir piksel ev: birlikte film izleyin, müzik dinleyin, oyun oynayın. Ücretsiz:') + ' ' + link;
+    const text = t('Uzaktaki sevgilinle ortak bir piksel ev: birlikte film izleyin, müzik dinleyin, oyun oynayın. Ücretsiz:');
     track('app_share');
-    try {
-      if (window.LoveRoomApp?.shareImage) {
-        const blob = await (await fetch('assets/og-image.png')).blob();
-        const url = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
-        if (window.LoveRoomApp.shareImage(url, text, 'getloveroom.png')) return;
-      }
-      if (navigator.share) { await navigator.share({ title: 'Get Love Room', text, url: link }); return; }
-    } catch (e) { if (e?.name === 'AbortError') return; }
-    await navigator.clipboard?.writeText(text).catch(() => {});
-    toast(t('Paylaşım metni kopyalandı'));
+    await sendLink({ text, url: link, copied: 'Paylaşım metni kopyalandı' });
   };
   // Bizi değerlendir (test raporu): yıldız kartı açılır, oradan Google Play yorum sayfasına gidilir
   $('rateBtn').onclick = () => { $('menu').hidden = true; ctx.rate.go(); };
@@ -644,6 +636,8 @@ async function enterWorld(rid, fresh = false) {
   const sfxTile = () => { const on = sfxOn(); tile('sfxBtn', on ? 'sound' : 'soundOff'); $('sfxBtn').classList.toggle('off', !on); $('sfxBtn').setAttribute('aria-pressed', String(on)); $('sfxBtn').title = t(on ? 'Oyun sesleri açık' : 'Oyun sesleri kapalı'); };
   sfxTile();
   $('sfxBtn').onclick = () => { const on = toggleSfx(); sfxTile(); toast(t(on ? 'Oyun sesleri açık' : 'Oyun sesleri kapalı')); if (on) sfx.pop(); };
+  $('sendBtn').innerHTML = `${icon('send')}<span>${t('Gönder')}</span>`;
+  $('sendBtn').onclick = () => sendLink({ text: t('Seni ortak evimize çağırıyorum:'), url: inviteUrl(), copied: 'Davet linki kopyalandı' });
   $('copyBtn').onclick = async () => { await navigator.clipboard.writeText($('inviteLink').textContent); toast(t('Davet linki kopyalandı')); };
   $('editBtn').onclick = () => { $('menu').hidden = true; openEditor(); };
   $('deleteBtn').onclick = () => { $('menu').hidden = true; confirmDelete(); };

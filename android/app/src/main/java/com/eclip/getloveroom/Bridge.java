@@ -124,6 +124,15 @@ public class Bridge {
     } catch (Exception e) { return false; }
   }
 
+  /** Yazıyı/linki telefonun uygulama seçme menüsüyle paylaşır. */
+  @JavascriptInterface public boolean shareText(String text) {
+    try {
+      Intent s = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+      ctx.startActivity(Intent.createChooser(s, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      return true;
+    } catch (Exception e) { return false; }
+  }
+
   /** Google girişinden dönen kod, uygulamanın az önce ürettiğiyle aynı mı (15 dk geçerli, bir kez kullanılır). */
   static boolean checkLoginState(Context c, String s) {
     SharedPreferences p = prefs(c);
