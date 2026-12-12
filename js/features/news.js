@@ -5,24 +5,47 @@
 // YENİ SÜRÜMDE: kullanıcının fark etmesi gereken bir şey geldiyse NEWS'in BAŞINA bir kayıt ekle (küçük düzeltmeler için ekleme),
 // çevirilerini tools/i18n/extraN.tsv'ye yaz. Yalnızca herkeste çalışan özellikler; Play'de onay bekleyen sürüme bağlı olanlar konmaz.
 import { h } from '../ui.js';
-import { t } from '../i18n.js';
+import { t, locale } from '../i18n.js';
 import { DECOR, DEFAULT_STATE, SCENES, layout } from '../scenes.js';
 import { R, OUT, PANTS, SHIRT, characterSprites } from '../art.js';
 import { PARQUETS } from '../salon-pix.js';
-import { isXmas } from '../xmas.js';
+import { XMAS_PROPS } from '../xmas.js';
 import { track } from './metrics.js';
+
+// ---------- Planlı etkinlikler ----------
+// Her etkinlik iki kart üretir: başlamadan 2 hafta önce "geliyor" (tarihleriyle), başlayınca "başladı". Kimlikte yıl olduğundan her yıl yeniden çıkar.
+// Yeni etkinlik: EVENTS'e from/to [ay, gün] (ikisi de dahil) ile kayıt ekle; tarihler etkinliğin kendi kodundakiyle aynı olmalı (yılbaşı: xmas.js).
+const DAY = 864e5, SOON = 14;
+const EVENTS = [
+  { id: 'yilbasi', from: [12, 25], to: [1, 7],
+    soon: { title: 'Yılbaşı süsleri geliyor', now: 'Salona ışıklı bir ağaç, odalara süsler gelecek, balkona kar yağacak. Hepsi kendiliğinden açılıp kapanacak.', pic: (g, s) => room(g, 'salon', s, [0, 0], null, XMAS_PROPS.salon) },
+    live: { title: 'Eviniz yılbaşına hazır', now: 'Salonda ışıklı bir ağaç, odalarda süsler, balkonda kar var.', cta: 'Ağaca git', pic: (g, s) => room(g, 'salon', s, [0, 0]), run: (c) => c.game.goto('salon', 44, 88) } },
+];
+const fmtDay = (d) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(d);
+/** O gün gösterilecek etkinlik kartları. */
+export function eventCards(today = new Date()) {
+  const d0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()), out = [];
+  for (const e of EVENTS) for (const y of [d0.getFullYear() - 1, d0.getFullYear()]) {
+    const start = new Date(y, e.from[0] - 1, e.from[1]), wraps = e.to[0] < e.from[0];
+    const end = new Date(y + (wraps ? 1 : 0), e.to[0] - 1, e.to[1]);
+    const left = Math.round((start - d0) / DAY), dates = `${fmtDay(start)} - ${fmtDay(end)}`;
+    if (left > 0 && left <= SOON) out.push({ ...e.soon, id: `${e.id}${y}s`, head: left === 1 ? t('Yarın başlıyor') : t('{n} gün sonra', { n: left }), dates });
+    else if (d0 >= start && d0 <= end) out.push({ ...e.live, id: `${e.id}${y}`, dates });
+  }
+  return out;
+}
 
 const PW = 168, PH = 92, MAX = 5; // resim boyu (oyun pikseli) ve bir açılışta gösterilen en çok kart
 
 /** Odayı ortak dekoruyla çizer; patch ile boya değiştirilebilir (parke denemesi). Yalnızca resim için, ışıksız. */
-function room(g, id, time, [cx, cy], patch) {
+function room(g, id, time, [cx, cy], patch, extra = []) {
   const sc = SCENES[id], info = { st: DEFAULT_STATE, hour: id === 'salon' ? 20 : 14, partnerHour: null, t: time, night: 0 };
   g.save(); g.translate(-cx, -cy);
   if (patch) sc.draw(g, { ...sc.colors, ...DECOR.paint[id], ...patch }); else g.drawImage(sc.bg, 0, 0);
   sc.dyn?.(g, info);
   const lay = layout(sc);
   lay.items.forEach((it) => (it.c.wall || it.c.flat) && it.c.draw(g, it.x, it.y, info));
-  const ents = lay.props.map((p) => ({ y: p.sortY, d: () => { g.save(); g.translate(p.dx, p.dy); p.draw(g, info); g.restore(); } }));
+  const ents = [...lay.props, ...(DECOR.xmas ? [] : extra.map((p) => ({ ...p, sortY: p.y, dx: 0, dy: 0 })))].map((p) => ({ y: p.sortY, d: () => { g.save(); g.translate(p.dx, p.dy); p.draw(g, info); g.restore(); } }));
   lay.items.forEach((it) => !(it.c.wall || it.c.flat) && ents.push({ y: it.y, d: () => it.c.draw(g, it.x, it.y, info) }));
   ents.sort((a, b) => a.y - b.y).forEach((e) => e.d());
   g.restore();
@@ -58,11 +81,8 @@ function match(g, time, looks) {
   if (flash) R(g, 0, 0, PW, PH, 'rgba(255,255,255,0.7)');
 }
 
-/** En yeni en üstte. when: yalnızca o dönemde gösterilir. run(ctx): "Hemen dene". */
+/** En yeni en üstte. run(ctx): "Hemen dene". */
 const NEWS = [
-  { id: 'yilbasi', when: () => isXmas(), title: 'Eviniz yılbaşına hazır',
-    was: 'Ev yılın her günü aynıydı.', now: 'Salonda ışıklı bir ağaç, odalarda süsler, balkonda kar var. 7 Ocak\'a kadar duracak.',
-    cta: 'Ağaca git', pic: (g, s) => room(g, 'salon', s, [0, 0]), run: (c) => c.game.goto('salon', 44, 88) },
   { id: 'parke', title: 'Parkeyi değiştirebilirsin',
     was: 'Zeminde tek bir tahta deseni vardı.', now: 'Dört parke deseni var: klasik, geniş tahta, balıksırtı ve hasır. Oda oda seçilir.',
     cta: 'Parkeyi seç', run: (c) => c.decor.open('paint', 'salon'),
@@ -82,7 +102,7 @@ const NEWS = [
 ];
 
 export function createNews(ctx, { profile, save }) {
-  const active = () => NEWS.filter((n) => !n.when || n.when());
+  const active = () => [...eventCards(), ...NEWS];
   const mark = (ids) => {
     const add = ids.filter((id) => !profile.news?.[id]);
     if (!add.length) return;
@@ -98,14 +118,16 @@ export function createNews(ctx, { profile, save }) {
     g.imageSmoothingEnabled = false;
     const tag = h('span', { class: 'newstag' });
     const title = h('b'), was = h('span'), nowT = h('span'), dots = h('div', { class: 'tourdots' });
+    const head = h('small', { class: 'newshead' }), wasTag = h('i'), nowTag = h('i');
+    const wasRow = h('div', { class: 'newsrow' }, wasTag, was), nowRow = h('div', { class: 'newsrow' }, nowTag, nowT);
     const tryBtn = h('button', { onclick: () => { const n = list[i]; mark([n.id]); track('news_try'); close(); n.run(ctx); } });
     const next = h('button', { class: 'primary', onclick: () => go(i + 1) });
     const wrap = h('div', { class: 'tour news' }, h('div', { class: 'newsdim' }),
       h('div', { class: 'tourcard center newscard', role: 'dialog', 'aria-label': t('Yenilikler') },
         h('div', { class: 'newspic' }, cv, tag),
         h('div', { class: 'newsbody' },
-          h('small', { class: 'newshead' }, t('Evinizde yeni')), title,
-          h('div', { class: 'newsrow was' }, h('i', {}, t('Önce')), was), h('div', { class: 'newsrow' }, h('i', {}, t('Şimdi')), nowT),
+          head, title,
+          wasRow, nowRow,
           dots, h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => { mark(list.map((n) => n.id)); finish(); } }, t('Kapat')), tryBtn, next))));
     document.body.append(wrap);
     track('news_open');
@@ -121,8 +143,12 @@ export function createNews(ctx, { profile, save }) {
     function render() {
       const n = list[i];
       mark([n.id]);
-      title.textContent = t(n.title); was.textContent = t(n.was); nowT.textContent = t(n.now);
-      tryBtn.textContent = t(n.cta); next.textContent = t(i === list.length - 1 ? 'Tamam' : 'İleri');
+      title.textContent = t(n.title); nowT.textContent = t(n.now);
+      // Yenilik: Önce / Şimdi. Planlı etkinlik: Tarih / Ne var
+      head.textContent = n.head || t('Evinizde yeni');
+      wasTag.textContent = t(n.dates ? 'Tarih' : 'Önce'); nowTag.textContent = t(n.dates ? 'Ne var?' : 'Şimdi');
+      was.textContent = n.dates || t(n.was); wasRow.classList.toggle('was', !n.dates);
+      tryBtn.hidden = !n.run; tryBtn.textContent = n.cta ? t(n.cta) : ''; next.textContent = t(i === list.length - 1 ? 'Tamam' : 'İleri');
       dots.hidden = list.length < 2;
       dots.replaceChildren(...list.map((_, k) => h('i', { class: k === i ? 'on' : '' })));
       last = 0;
@@ -139,8 +165,8 @@ export function createNews(ctx, { profile, save }) {
       const list = active().filter((n) => !profile.news?.[n.id]).slice(0, MAX);
       if (list.length) show(list, onDone); else onDone?.();
     },
-    /** Yeni gelen için her şey zaten yeni: bugünküler görülmüş sayılır, dönemlikler (yılbaşı) zamanı gelince çıkar. */
-    skipAll() { mark(NEWS.filter((n) => !n.when).map((n) => n.id)); },
+    /** Yeni gelen için her şey zaten yeni: bugünküler görülmüş sayılır; etkinlik duyuruları yine çıkar. */
+    skipAll() { mark(NEWS.map((n) => n.id)); },
     open() { show(active()); },
   };
 }

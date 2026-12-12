@@ -585,13 +585,14 @@ button.big { font-size: 20px; padding: 14px 22px; }
 .newshead { display: block; opacity: .75; margin-bottom: 2px; }
 .newshead, .newscard b { text-align: left; }
 .newscard b { font-size: 19px; margin-bottom: 10px; }
-.newsrow { text-align: left; display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.45; margin-bottom: 8px; }
+.newsrow { text-align: left; display: grid; grid-template-columns: minmax(52px, max-content) 1fr; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.45; margin-bottom: 8px; }
 .newsrow i { font-style: normal; font-size: 12px; text-align: center; padding: 2px 0; border-radius: 7px; background: var(--sun); color: #1d1810; }
 .newsrow.was { opacity: .72; }
 .newsrow.was i { background: rgba(255, 246, 216, .16); color: var(--ink); }
 .newscard .tourdots { margin: 12px 0; }
 .newscard .row { flex-wrap: nowrap; }
 .newscard .row button { white-space: nowrap; }
+.newscard .row button[hidden] { display: none; }
 @media (orientation: landscape) and (max-height: 520px) {
   .tourcard.newscard { width: min(720px, calc(100vw - 24px)) !important; display: grid; grid-template-columns: 1fr 1.1fr; gap: 14px; align-items: center; }
   .newscard .newspic { margin: 0; }
