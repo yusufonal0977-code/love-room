@@ -117,7 +117,9 @@ export function createTV(ctx) {
   let nativeOn = false, nativeLoaded = '', nativeKey = '', nativeNav = '', tryDrm = false;
   const nbHost = h('b'), nbCount = h('span', { class: 'nbcount' });
   const nbShare = h('button', { class: 'link', hidden: true, onclick: () => shareNav() }, 'Bu sayfayı ortak yap');
-  const nativeBar = h('div', { class: 'nativebar', hidden: true }, nbHost, nbCount, nbShare,
+  // Ekran yayını izni verilmediyse yeniden denemek için
+  const nbCast = h('button', { class: 'link', hidden: true, onclick: () => startCast() }, 'Partnerime yayınla');
+  const nativeBar = h('div', { class: 'nativebar', hidden: true }, nbHost, nbCount, nbCast, nbShare,
     h('button', { class: 'link', onclick: () => set(live.ref('tv/count'), now() + 3500) }, '3-2-1'));
   // Gezinme kendiliğinden ortak olur: biri başka sayfaya geçince partneri de aynı sayfaya gelir (açılıştaki yönlendirmeler sayılmaz)
   let navQuiet = 0, navT = 0;
@@ -153,7 +155,7 @@ export function createTV(ctx) {
       const str = atob(b), n = str.length >> 1, buf = castAc.createBuffer(1, n, 48000), d = buf.getChannelData(0);
       for (let i = 0; i < n; i++) { let v = str.charCodeAt(2 * i) | (str.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; d[i] = v / 32768; }
       const src = castAc.createBufferSource(); src.buffer = buf; src.connect(castDest);
-      if (castT < castAc.currentTime || castT - castAc.currentTime > 0.4) castT = castAc.currentTime + 0.06;
+      if (castT < castAc.currentTime || castT - castAc.currentTime > 0.5) castT = castAc.currentTime + 0.15; // pay kısa olursa geç gelen parça çıtırtı yapar
       src.start(castT); castT += buf.duration;
     },
     end() { castFinish(); },
@@ -161,11 +163,20 @@ export function createTV(ctx) {
   function castBegin() {
     castCv = document.createElement('canvas'); castCv.width = 640; castCv.height = 360; castCx = castCv.getContext('2d');
     castAc = new AudioContext({ sampleRate: 48000 }); castDest = castAc.createMediaStreamDestination(); castT = 0;
-    castStream = new MediaStream([castCv.captureStream(15).getVideoTracks()[0], castDest.stream.getAudioTracks()[0]]);
+    castStream = new MediaStream([castCv.captureStream(30).getVideoTracks()[0], castDest.stream.getAudioTracks()[0]]);
     ctx.shareMedia(castStream);
+    nbCast.hidden = true;
     if (state?.cast) set(live.ref('tv/cast'), uid);
   }
+  function startCast() {
+    castAsked = true; nbCast.hidden = true;
+    if (!cinema) setCinema(true);
+    if (state?.cast === 'no') set(live.ref('tv/cast'), 'wait');
+    app.castStart?.();
+  }
   function castFinish() {
+    // İzin verilmedi ya da yayın bildirimden durduruldu: partner boş ekrana bakmasın
+    if (nativeOn && state?.cast && state.by === uid) { nbCast.hidden = false; set(live.ref('tv/cast'), 'no'); }
     if (!castStream) return;
     const s = castStream; castStream = null;
     s.getTracks().forEach((t) => t.stop());
@@ -177,10 +188,22 @@ export function createTV(ctx) {
     svApplied = Date.now() + 1200;
     app?.siteVideo?.(JSON.stringify({ p, s: v.s ? 1 : 0 }));
   }
-  live.on('tvSv', (v) => { svLast = v || null; if (v && v.by !== uid && nativeOn) sendSv(v); });
+  /** Sitedeki videoyu kumandadan oynat/durdur/sar: yayını yapan uygular, izleyen komutu ona yollar */
+  const siteCtl = () => state?.kind === 'web' && !state.embed && !!svLast && (nativeOn || watchCast(state));
+  const svPos = () => (+svLast.p || 0) + (svLast.s && typeof svLast.at === 'number' ? Math.max(0, (now() - svLast.at) / 1000) : 0);
+  function siteCmd(p, s) {
+    svLast = { p: Math.max(0, p), s: s ? 1 : 0, at: now(), by: uid };
+    set(live.ref('tvSv'), { ...svLast, at: serverTimestamp() });
+    if (nativeOn) sendSv(svLast);
+    updateBar();
+  }
+  live.on('tvSv', (v) => { svLast = v || null; if (v && v.by !== uid && nativeOn) sendSv(v); updateBar(); });
   // Odadaki küçük TV'de site gösterilmez (ayrı tarayıcı sinema modunda açılır): ne yapılacağını söyleyen kart
   const nativeHint = h('div', { class: 'tvnative', hidden: true }, h('b', {}, 'Site sinema modunda açılır'), h('span', {}, 'Dokun'));
-  const box = h('div', { class: 'tvbox', hidden: true }, ytHost, file, web, screen, webCard, webHint, nativeBar, nativeHint, join, count, tapZone);
+  // Partner siteyi açtı, yayını henüz gelmedi (ya da izin vermedi)
+  const castT1 = h('b'), castT2 = h('span');
+  const castCard = h('div', { class: 'tvnative castcard', hidden: true }, castT1, castT2);
+  const box = h('div', { class: 'tvbox', hidden: true }, castCard, ytHost, file, web, screen, webCard, webHint, nativeBar, nativeHint, join, count, tapZone);
   document.getElementById('tvLayer').append(box);
   // Ekran paylaşımında Discord'daki gibi yayın çubuğu: kim yayında, çözünürlük/fps, ses, kalite, tam ekran
   const liveBar = liveOverlay(box, () => screen, {
@@ -215,8 +238,8 @@ export function createTV(ctx) {
   let userVol = (() => { const v = localStorage.getItem('lr.tvVol'); return v == null ? 100 : Math.max(0, Math.min(100, +v || 0)); })(), muted = false;
   const sharingMe = () => !!ctx.call.screenStream && !castStream;
   const remote = createRemote({
-    info: () => ({ on: !!(state || screenStream), title: cTitle.textContent, playing: localShare?.v ? !localShare.v.paused : !!state?.playing,
-      canSeek: !!localShare?.v || (!screenStream && !!syncable()), canSync: !screenStream && !!syncable(),
+    info: () => ({ on: !!(state || screenStream), title: cTitle.textContent, playing: localShare?.v ? !localShare.v.paused : siteCtl() ? !!svLast.s : !!state?.playing,
+      canSeek: !!localShare?.v || siteCtl() || (!screenStream && !!syncable()), canSync: !screenStream && !!syncable(),
       canVol: (screenStream && screenStream !== ctx.call.screenStream) || (!screenStream && !!syncable()), vol: userVol, muted, theater, full,
       boy: bodyOf(ctx.myLook()) === 'm', mic: ctx.call.micOn, headset: ctx.call.headset, sharing: sharingMe(), canScreen: ctx.call.canShareScreen }),
     power: () => { if (sharingMe()) endShare(); if (state) set(live.ref('tv'), null); else if (cinema) setCinema(false); },
@@ -236,6 +259,7 @@ export function createTV(ctx) {
   function seekBy(d) {
     const v = localShare?.v;
     if (v) { v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + d)); return; }
+    if (siteCtl()) return siteCmd(svPos() + d, svLast.s);
     if (!syncable()) return;
     publish({ pos: Math.max(0, current() + d), playing: !!state.playing, wait: null });
     applyState(true);
@@ -317,9 +341,9 @@ export function createTV(ctx) {
   function micIcon() { const on = ctx.call.micOn; if (on !== micWas) { micWas = on; cMic.innerHTML = icon(on ? 'mic' : 'micOff'); } }
   function updateBar() {
     cTitle.textContent = screenStream ? (localShare ? t('Sen paylaşıyorsun · {name}', { name: t(localShare.name) }) : t('Paylaşım')) : state?.title || '';
-    const playing = localShare?.v ? !localShare.v.paused : state?.playing;
+    const playing = localShare?.v ? !localShare.v.paused : siteCtl() ? svLast.s : state?.playing;
     cPlay.innerHTML = icon(playing ? 'pause' : 'play');
-    cPlay.hidden = !!screenStream && !localShare?.v;
+    cPlay.hidden = !!screenStream && !localShare?.v && !siteCtl();
   }
 
   // ---------- Oynatıcılar ----------
@@ -382,6 +406,15 @@ export function createTV(ctx) {
     box.classList.toggle('has-screen', !!screenStream);
     box.dataset.kind = s?.kind || '';
     updateBar();
+    // Siteyi açanın uygulaması yayın yapamıyorsa (eski sürüm) ama bizimki yapabiliyorsa yayını biz üstleniriz:
+    // ikimizde ayrı ayrı tarayıcı açılmaz, herkes aynı görüntüyü izler
+    if (s?.kind === 'web' && !s.embed && !s.cast && s.by !== uid && app?.castStart && useNative(s)) { publish({ cast: 'wait' }); return applyState(); }
+    const waiting = watchCast(s) && !screenStream;
+    castCard.hidden = !waiting;
+    if (waiting) {
+      castT1.textContent = t(s.cast === 'no' ? '{name} ekran yayınına izin vermedi' : '{name} yayını başlatıyor…', { name: ctx.partnerName() });
+      castT2.textContent = t(s.cast === 'no' ? 'Telefonundaki "Partnerime yayınla" düğmesine basması yeterli.' : 'Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.');
+    }
     if (!s || s.kind !== 'web' || !useNative(s)) closeNative();
     if (!s) {
       yt?.stopVideo?.(); file.pause(); file.removeAttribute('src'); web.removeAttribute('src');
@@ -392,7 +425,7 @@ export function createTV(ctx) {
     if (s.kind === 'web') {
       yt?.pauseVideo?.(); file.pause();
       if (watchCast(s)) { closeNative(); web.removeAttribute('src'); return; }
-      if (useNative(s)) { web.removeAttribute('src'); openNative(s.page || s.src); if (s.cast && s.by === uid && !castStream && !castAsked) { castAsked = true; if (!cinema) setCinema(true); app.castStart?.(); } return; }
+      if (useNative(s)) { web.removeAttribute('src'); openNative(s.page || s.src); if (s.cast && s.by === uid && !castStream && !castAsked) startCast(); return; }
       if (s.blocked) { web.removeAttribute('src'); return; }
       web.referrerPolicy = s.embed ? 'strict-origin-when-cross-origin' : 'no-referrer';
       web.style.background = s.embed ? '#000' : '#fff';
@@ -436,7 +469,7 @@ export function createTV(ctx) {
   function closeNative() {
     if (!nativeOn) return;
     nativeOn = false; nativeLoaded = nativeNav = nativeKey = ''; nativeBar.hidden = true; nativeHint.hidden = true; tryDrm = false;
-    app?.castStop?.(); castFinish(); castAsked = false;
+    app?.castStop?.(); castFinish(); castAsked = false; nbCast.hidden = true;
     app?.siteClose?.();
   }
   /** İkinci tarayıcıda gezinip bulduğun sayfayı partnerine de aç */
@@ -530,6 +563,7 @@ export function createTV(ctx) {
 
   function togglePlay() {
     if (localShare?.v) { localShare.v.paused ? localShare.v.play() : localShare.v.pause(); updateBar(); return; }
+    if (siteCtl()) return siteCmd(svPos(), !svLast.s);
     if (!syncable()) return;
     publish({ playing: !state.playing, pos: current(), wait: null });
     applyState(true);
@@ -548,7 +582,7 @@ export function createTV(ctx) {
   }
 
   // ---------- Konum: salondaki TV'nin üstüne oturur ----------
-  let camTick = 0;
+  let camTick = 0, talkAt = 0;
   function place() {
     placeNative();
     if (box.hidden) return;
@@ -557,7 +591,9 @@ export function createTV(ctx) {
     micIcon();
     if (ytReady && yt.getVolume?.() !== vol) yt.setVolume(vol);
     file.volume = vol / 100;
-    ctx.screenAudio.volume = (vol / 100) * liveBar.volume();
+    // Yayını yapanın telefonu bizim sesimizi de yakalar: konuşurken film kısılır, kendi sesimiz geri gelmez
+    if (watchCast(state) && ctx.call.micOn && ctx.call.levels.me > 18) talkAt = Date.now();
+    ctx.screenAudio.volume = (vol / 100) * liveBar.volume() * (Date.now() - talkAt < 900 ? 0.12 : 1);
     box.classList.toggle('away', !inSalon && !full);
     box.classList.toggle('incinema', cinema);
     if (cinema && !(++camTick % 30)) syncCams();
@@ -623,6 +659,7 @@ export function createTV(ctx) {
     if (p.kind === 'web') Object.assign(state, { page: p.page, embed: !!p.embed, blocked: !!p.blocked });
     // Telefondaki uygulamada site yalnızca açanda açılır; partner onun yayınını izler
     if (p.kind === 'web' && !p.embed && hasNative() && app.castStart) state.cast = 'wait';
+    svLast = null; set(live.ref('tvSv'), null); // önceki sitenin konumu yeni siteye uygulanmasın
     await set(live.ref('tv'), { ...state, at: serverTimestamp() });
     live.stat('movies');
     const rec = JSON.parse(localStorage.getItem('lr.tvRecent') || '[]').filter((x) => x.url !== raw.trim());

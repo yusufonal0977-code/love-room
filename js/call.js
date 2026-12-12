@@ -99,8 +99,8 @@ export function createCall({ uid, send, onRemote, onState }) {
       const st = remote[slot];
       st.getTracks().forEach((t) => st.removeTrack(t));
       st.addTrack(e.track);
-      // TV yayını: alıcı tamponunu en aza indir (izleyenle yayınlayan arasındaki gecikme kısalsın)
-      if (slot === 'screen' || slot === 'screenAudio') { try { e.receiver.jitterBufferTarget = 0; e.receiver.playoutDelayHint = 0; } catch { /* eski tarayıcı */ } }
+      // TV yayını: alıcı tamponu kısa (gecikme az olsun) ama sıfır değil: sıfırda ses çıtırdıyor
+      if (slot === 'screen' || slot === 'screenAudio') { try { e.receiver.jitterBufferTarget = 80; e.receiver.playoutDelayHint = 0.08; } catch { /* eski tarayıcı */ } }
       if (slot === 'audio') meter('partner', st);
       onRemote?.(slot, st);
     };
@@ -265,7 +265,8 @@ export function createCall({ uid, send, onRemote, onState }) {
     async useStream(stream) {
       if (screen && screen !== stream) screen.getTracks().forEach((t) => t.stop());
       screen = stream || null;
-      const v = stream?.getVideoTracks()[0];
+      const v = stream?.getVideoTracks()[0], a = stream?.getAudioTracks()[0];
+      if (a) a.contentHint = 'music'; // film sesi konuşma sanılıp süzülmesin
       if (v) {
         v.contentHint = 'motion';
         v.addEventListener('ended', () => { if (screen === stream) { screen = null; attachTracks(); onState?.({ ...status, screen: false }); } });

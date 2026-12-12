@@ -43,7 +43,8 @@ public class CastService extends Service {
   private AudioRecord rec;
   private Thread audio;
   private long last;
-  private static final float SCALE = 0.5f;
+  private Handler hd;
+  private float scale = 0.5f; // kısa kenar 720 piksel olacak biçimde
 
   @Override public IBinder onBind(Intent i) { return null; }
 
@@ -66,11 +67,25 @@ public class CastService extends Service {
   }
 
   private void startVideo() {
+    th = new HandlerThread("cast"); th.start();
+    hd = new Handler(th.getLooper());
+    screen();
+  }
+
+  /** Telefon dönünce ekran boyutu değişir: yakalama yüzeyi yeni boyuta göre yeniden kurulur. */
+  @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+    super.onConfigurationChanged(c);
+    if (vd != null) try { screen(); } catch (Exception ignored) { }
+  }
+
+  private void screen() {
     DisplayMetrics dm = new DisplayMetrics();
     ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm); // gezinme çubuğu dahil gerçek ekran
+    scale = Math.min(1f, 720f / Math.min(dm.widthPixels, dm.heightPixels));
+    final float SCALE = scale;
     int w = Math.round(dm.widthPixels * SCALE), h = Math.round(dm.heightPixels * SCALE);
-    th = new HandlerThread("cast"); th.start();
-    Handler hd = new Handler(th.getLooper());
+    if (ir != null && ir.getWidth() == w && ir.getHeight() == h) return;
+    ImageReader old = ir;
     ir = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2);
     ir.setOnImageAvailableListener((r) -> {
       Image img = null;
@@ -78,7 +93,8 @@ public class CastService extends Service {
         img = r.acquireLatestImage();
         if (img == null) return;
         long now = System.currentTimeMillis();
-        if (now - last < 70) return; // ~14 kare/sn
+        MainActivity a = host;
+        if (now - last < 36 || a == null || !a.castReady()) return; // en çok ~25 kare/sn
         last = now;
         Image.Plane p = img.getPlanes()[0];
         ByteBuffer buf = p.getBuffer();
@@ -92,12 +108,13 @@ public class CastService extends Service {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         part.compress(Bitmap.CompressFormat.JPEG, 60, o);
         full.recycle(); if (part != full) part.recycle();
-        MainActivity a = host;
-        if (a != null) a.castFrame(Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP));
+        a.castFrame(Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP));
       } catch (Exception ignored) {
       } finally { if (img != null) img.close(); }
     }, hd);
-    vd = mp.createVirtualDisplay("lrcast", w, h, Math.round(dm.densityDpi * SCALE), DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir.getSurface(), null, hd);
+    int dpi = Math.round(dm.densityDpi * SCALE);
+    if (vd != null) { vd.resize(w, h, dpi); vd.setSurface(ir.getSurface()); if (old != null) old.close(); return; }
+    vd = mp.createVirtualDisplay("lrcast", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir.getSurface(), null, hd);
   }
 
   @android.annotation.SuppressLint("MissingPermission")

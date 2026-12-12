@@ -269,7 +269,10 @@ public class MainActivity extends Activity {
     try { startActivityForResult(i, 9); } catch (Exception e) { castEnded(); }
   }
   void castStop() { stopService(new Intent(this, CastService.class)); }
-  void castFrame(String b64) { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.f('" + b64 + "')", null)); }
+  private final java.util.concurrent.atomic.AtomicInteger castPending = new java.util.concurrent.atomic.AtomicInteger();
+  /** Sayfa yetişemiyorsa kare atlanır: görüntü geriye düşmez, canlı kalır. */
+  boolean castReady() { return castPending.get() < 2; }
+  void castFrame(String b64) { castPending.incrementAndGet(); runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.f('" + b64 + "')", (r) -> castPending.decrementAndGet())); }
   void castAudio(String b64) { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.a('" + b64 + "')", null)); }
   void castEnded() { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.end()", null)); }
   void siteVideo(String cmd) { for (androidx.webkit.JavaScriptReplyProxy p : vids) { try { p.postMessage(cmd); } catch (Exception ignored) { } } }
@@ -337,7 +340,7 @@ public class MainActivity extends Activity {
   @Override protected void onActivityResult(int req, int res, Intent data) {
     if (req == 9) {
       if (res != RESULT_OK || data == null) { castEnded(); return; }
-      CastService.host = this;
+      CastService.host = this; castPending.set(0);
       Intent i = new Intent(this, CastService.class).putExtra("code", res).putExtra("data", data);
       if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
       return;
