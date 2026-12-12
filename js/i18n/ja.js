@@ -565,6 +565,7 @@ export default {
  "Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.": "まもなく二人で同じ映像を見られます。",
  "{name} ekran yayınına izin vermedi": "{name}が画面配信を許可しませんでした",
  "Telefonundaki \"Partnerime yayınla\" düğmesine basması yeterli.": "スマホで「相手に配信」を押すだけです。",
+ "Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.": "このサイトの音声は配信できません。相手には映像だけが表示されます。",
  "Pizza": "ピザ",
  "Mantar": "マッシュルーム",
  "Kekik": "タイム",

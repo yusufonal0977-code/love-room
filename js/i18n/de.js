@@ -1552,6 +1552,7 @@ export default {
  "Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.": "Gleich seht ihr beide dasselbe Bild.",
  "{name} ekran yayınına izin vermedi": "{name} hat die Bildschirmübertragung nicht erlaubt",
  "Telefonundaki \"Partnerime yayınla\" düğmesine basması yeterli.": "Auf dem Handy einfach „An Partner übertragen“ antippen.",
+ "Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.": "Der Ton dieser Seite lässt sich nicht übertragen; dein Partner sieht nur das Bild.",
  "Pizza": "Pizza",
  "Mantar": "Pilze",
  "Kekik": "Thymian",

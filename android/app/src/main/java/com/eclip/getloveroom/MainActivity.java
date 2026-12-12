@@ -200,8 +200,10 @@ public class MainActivity extends Activity {
         Set<String> any = Collections.singleton("*");
         WebViewCompat.addWebMessageListener(site, "LRVid", any, (v, msg, origin, main, reply) -> {
           String d = msg.getData();
-          if (d == null || d.length() > 200) return;
-          if (d.equals("{\"t\":\"hi\"}")) { vids.add(reply); return; }
+          if (d == null) return;
+          if (d.startsWith("a:")) { if (CastService.running && d.length() < 8000) castAudio(d.substring(2)); return; } // yayın sesi
+          if (d.length() > 200) return;
+          if (d.equals("{\"t\":\"hi\"}")) { vids.add(reply); if (CastService.running) try { reply.postMessage("{\"cast\":1}"); } catch (Exception ignored) { } return; }
           web.evaluateJavascript("window.__lrSiteVideo&&window.__lrSiteVideo(" + JSONObject.quote(d) + ")", null);
         });
         try (java.io.InputStream in = getAssets().open("vid.js")) {
@@ -274,8 +276,9 @@ public class MainActivity extends Activity {
   /** Sayfa yetişemiyorsa kare atlanır: görüntü geriye düşmez, canlı kalır. */
   boolean castReady() { return castPending.get() < 2; }
   void castFrame(String b64) { castPending.incrementAndGet(); runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.f('" + b64 + "')", (r) -> castPending.decrementAndGet())); }
-  void castAudio(String b64) { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.a('" + b64 + "')", null)); }
-  void castEnded() { runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.end()", null)); }
+  void castAudio(String b64) { web.evaluateJavascript("window.__lrCast&&__lrCast.a(" + JSONObject.quote(b64) + ")", null); } // siteden gelir: tırnaklanır
+  void castSound(boolean on) { runOnUiThread(() -> siteVideo(on ? "{\"cast\":1}" : "{\"cast\":0}")); }
+  void castEnded() { castSound(false); runOnUiThread(() -> web.evaluateJavascript("window.__lrCast&&__lrCast.end()", null)); }
   void siteVideo(String cmd) { for (androidx.webkit.JavaScriptReplyProxy p : vids) { try { p.postMessage(cmd); } catch (Exception ignored) { } } }
   boolean siteBack() {
     if (site != null && site.getVisibility() == View.VISIBLE && site.canGoBack()) { site.goBack(); return true; }

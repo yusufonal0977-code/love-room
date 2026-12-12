@@ -565,6 +565,7 @@ export default {
  "Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.": "곧 두 사람이 같은 화면을 보게 돼요.",
  "{name} ekran yayınına izin vermedi": "{name}님이 화면 방송을 허용하지 않았어요",
  "Telefonundaki \"Partnerime yayınla\" düğmesine basması yeterli.": "휴대폰에서 \"상대에게 방송하기\"만 누르면 돼요.",
+ "Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.": "이 사이트의 소리는 방송할 수 없어요. 상대에게는 화면만 보여요.",
  "Pizza": "피자",
  "Mantar": "버섯",
  "Kekik": "타임",

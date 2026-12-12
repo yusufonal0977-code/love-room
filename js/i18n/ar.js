@@ -1552,6 +1552,7 @@ export default {
  "Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.": "بعد لحظات ستشاهدان الصورة نفسها.",
  "{name} ekran yayınına izin vermedi": "{name} لم يسمح ببث الشاشة",
  "Telefonundaki \"Partnerime yayınla\" düğmesine basması yeterli.": "يكفي الضغط على \"بث لشريكي\" في هاتفه.",
+ "Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.": "لا يمكن بث صوت هذا الموقع، سيرى شريكك الصورة فقط.",
  "Pizza": "بيتزا",
  "Mantar": "فطر",
  "Kekik": "زعتر",

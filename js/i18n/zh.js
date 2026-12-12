@@ -565,6 +565,7 @@ export default {
  "Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.": "马上你们就能看到同一画面。",
  "{name} ekran yayınına izin vermedi": "{name}未允许屏幕直播",
  "Telefonundaki \"Partnerime yayınla\" düğmesine basması yeterli.": "只需在手机上点“直播给对方”。",
+ "Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.": "无法直播此网站的声音，对方只能看到画面。",
  "Pizza": "披萨",
  "Mantar": "蘑菇",
  "Kekik": "百里香",

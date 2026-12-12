@@ -135,6 +135,7 @@ export function createTV(ctx) {
   window.__lrSiteVideo = (raw) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!nativeOn) return;
+    if (m.t === 'noaud') { toast(t('Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.')); return; }
     if (m.t === 'ready') { if (svLast) sendSv(svLast); return; }
     if (Date.now() < svApplied) return; // bizim gönderdiğimiz komutun yankısı
     set(live.ref('tvSv'), { p: +m.p || 0, s: m.s ? 1 : 0, at: serverTimestamp(), by: uid });
@@ -152,7 +153,8 @@ export function createTV(ctx) {
     a(b) {
       if (!castAc) return;
       if (castAc.state === 'suspended') castAc.resume().catch(() => {});
-      const str = atob(b), n = str.length >> 1, buf = castAc.createBuffer(1, n, 48000), d = buf.getChannelData(0);
+      let str; try { str = atob(b); } catch { return; }
+      const n = str.length >> 1, buf = castAc.createBuffer(1, n, 48000), d = buf.getChannelData(0);
       for (let i = 0; i < n; i++) { let v = str.charCodeAt(2 * i) | (str.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; d[i] = v / 32768; }
       const src = castAc.createBufferSource(); src.buffer = buf; src.connect(castDest);
       if (castT < castAc.currentTime || castT - castAc.currentTime > 0.5) castT = castAc.currentTime + 0.15; // pay kısa olursa geç gelen parça çıtırtı yapar
@@ -162,7 +164,7 @@ export function createTV(ctx) {
   };
   function castBegin() {
     castCv = document.createElement('canvas'); castCv.width = 640; castCv.height = 360; castCx = castCv.getContext('2d');
-    castAc = new AudioContext({ sampleRate: 48000 }); castDest = castAc.createMediaStreamDestination(); castT = 0;
+    castAc = new AudioContext({ sampleRate: 48000, latencyHint: 'playback' }); castDest = castAc.createMediaStreamDestination(); castT = 0;
     castStream = new MediaStream([castCv.captureStream(30).getVideoTracks()[0], castDest.stream.getAudioTracks()[0]]);
     ctx.shareMedia(castStream);
     nbCast.hidden = true;
@@ -582,7 +584,7 @@ export function createTV(ctx) {
   }
 
   // ---------- Konum: salondaki TV'nin üstüne oturur ----------
-  let camTick = 0, talkAt = 0;
+  let camTick = 0;
   function place() {
     placeNative();
     if (box.hidden) return;
@@ -591,9 +593,7 @@ export function createTV(ctx) {
     micIcon();
     if (ytReady && yt.getVolume?.() !== vol) yt.setVolume(vol);
     file.volume = vol / 100;
-    // Yayını yapanın telefonu bizim sesimizi de yakalar: konuşurken film kısılır, kendi sesimiz geri gelmez
-    if (watchCast(state) && ctx.call.micOn && ctx.call.levels.me > 18) talkAt = Date.now();
-    ctx.screenAudio.volume = (vol / 100) * liveBar.volume() * (Date.now() - talkAt < 900 ? 0.12 : 1);
+    ctx.screenAudio.volume = (vol / 100) * liveBar.volume();
     box.classList.toggle('away', !inSalon && !full);
     box.classList.toggle('incinema', cinema);
     if (cinema && !(++camTick % 30)) syncCams();

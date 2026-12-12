@@ -1552,6 +1552,7 @@ export default {
  "Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.": "You'll both see the same picture in a moment.",
  "{name} ekran yayınına izin vermedi": "{name} didn't allow the screen stream",
  "Telefonundaki \"Partnerime yayınla\" düğmesine basması yeterli.": "They just need to tap \"Stream to my partner\" on their phone.",
+ "Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.": "This site's sound can't be streamed; your partner only sees the picture.",
  "Pizza": "Pizza",
  "Mantar": "Mushroom",
  "Kekik": "Thyme",

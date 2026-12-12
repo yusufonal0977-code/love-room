@@ -1552,6 +1552,7 @@ export default {
  "Birazdan ikiniz de aynı görüntüyü izleyeceksiniz.": "Vous verrez bientôt la même image tous les deux.",
  "{name} ekran yayınına izin vermedi": "{name} n'a pas autorisé la diffusion d'écran",
  "Telefonundaki \"Partnerime yayınla\" düğmesine basması yeterli.": "Il suffit de toucher « Diffuser à mon partenaire » sur son téléphone.",
+ "Bu sitenin sesi yayınlanamıyor, partnerin yalnızca görüntüyü görür.": "Le son de ce site ne peut pas être diffusé ; ton partenaire ne verra que l'image.",
  "Pizza": "Pizza",
  "Mantar": "Champignon",
  "Kekik": "Thym",

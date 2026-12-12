@@ -11,10 +11,6 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
-import android.media.AudioAttributes;
-import android.media.AudioFormat;
-import android.media.AudioPlaybackCaptureConfiguration;
-import android.media.AudioRecord;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.projection.MediaProjection;
@@ -29,8 +25,9 @@ import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 
 /**
- * TV yayını: siteyi açan telefon, film alanının görüntüsünü (JPEG kareler) ve çalan sesi (PCM) yakalayıp
- * sayfaya verir; sayfa bunları görüntülü aramanın TV kanalından partnere gönderir. Ekran yakalama izni Android'den istenir.
+ * TV yayını: siteyi açan telefon, film alanının görüntüsünü (JPEG kareler) yakalayıp sayfaya verir; ses sitedeki
+ * videodan gelir (vid.js). Android'in ses yakalaması kullanılmaz: açıkken uygulamanın kendi sesi kesiliyor, mikrofon açıkken de boş geliyor.
+ * Sayfa bunları görüntülü aramanın TV kanalından partnere gönderir. Ekran yakalama izni Android'den istenir.
  */
 public class CastService extends Service {
   static volatile MainActivity host;
@@ -40,8 +37,6 @@ public class CastService extends Service {
   private VirtualDisplay vd;
   private ImageReader ir;
   private HandlerThread th;
-  private AudioRecord rec;
-  private Thread audio;
   private long last;
   private Handler hd;
   private float scale = 0.5f; // kısa kenar 720 piksel olacak biçimde
@@ -60,8 +55,8 @@ public class CastService extends Service {
       if (mp == null) { stopSelf(); return START_NOT_STICKY; }
       mp.registerCallback(new MediaProjection.Callback() { @Override public void onStop() { stopSelf(); } }, null);
       startVideo();
-      startAudio();
       running = true;
+      if (host != null) host.castSound(true);
     } catch (Exception e) { stopSelf(); }
     return START_NOT_STICKY;
   }
@@ -117,35 +112,10 @@ public class CastService extends Service {
     vd = mp.createVirtualDisplay("lrcast", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, ir.getSurface(), null, hd);
   }
 
-  @android.annotation.SuppressLint("MissingPermission")
-  private void startAudio() {
-    if (Build.VERSION.SDK_INT < 29) return;
-    try {
-      AudioPlaybackCaptureConfiguration cfg = new AudioPlaybackCaptureConfiguration.Builder(mp)
-        .addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
-      AudioFormat f = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
-      rec = new AudioRecord.Builder().setAudioFormat(f).setBufferSizeInBytes(48000 * 2).setAudioPlaybackCaptureConfig(cfg).build();
-      rec.startRecording();
-      audio = new Thread(() -> {
-        byte[] b = new byte[3840]; // 40 ms
-        while (running || rec != null) {
-          AudioRecord r = rec; if (r == null) break;
-          int n = r.read(b, 0, b.length);
-          if (n <= 0) continue;
-          MainActivity a = host;
-          if (a != null) a.castAudio(Base64.encodeToString(b, 0, n, Base64.NO_WRAP));
-        }
-      }, "castaudio");
-      audio.start();
-    } catch (Exception ignored) { rec = null; }
-  }
-
   private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 
   @Override public void onDestroy() {
     running = false;
-    AudioRecord r = rec; rec = null;
-    if (r != null) { try { r.stop(); } catch (Exception ignored) { } r.release(); }
     if (vd != null) vd.release();
     if (ir != null) ir.close();
     if (th != null) th.quitSafely();
