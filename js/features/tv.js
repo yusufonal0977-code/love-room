@@ -142,10 +142,10 @@ export function createTV(ctx) {
   };
   let svLast = null;
   // Yayın: uygulama film alanının karelerini (JPEG) ve sesini (PCM 48 kHz) verir; tuval + ses akışı TV kanalından partnere gider
-  let castAsked = false, castCv = null, castCx = null, castAc = null, castDest = null, castT = 0, castStream = null;
+  let castAsked = false, castCv = null, castCx = null, castAc = null, castDest = null, castT = 0, castStream = null, castEnd = 0;
   window.__lrCast = {
     f(b) {
-      if (!castStream) castBegin();
+      if (!castStream) { if (Date.now() - castEnd < 1500) return; castBegin(); } // yayın bittikten sonra yolda kalan kare onu yeniden başlatmasın
       const im = new Image();
       im.onload = () => { if (castCv.width !== im.width || castCv.height !== im.height) { castCv.width = im.width; castCv.height = im.height; } castCx.drawImage(im, 0, 0); };
       im.src = 'data:image/jpeg;base64,' + b;
@@ -177,6 +177,7 @@ export function createTV(ctx) {
     app.castStart?.();
   }
   function castFinish() {
+    castEnd = Date.now();
     // İzin verilmedi ya da yayın bildirimden durduruldu: partner boş ekrana bakmasın
     if (nativeOn && state?.cast && state.by === uid) { nbCast.hidden = false; set(live.ref('tv/cast'), 'no'); }
     if (!castStream) return;
