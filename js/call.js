@@ -25,7 +25,13 @@ export function createCall({ uid, send, onRemote, onState }) {
   loadIce(); // TURN kimliği arka planda gelir; ilk bağlantıya kadar hazır olur
   let pc = null, partner = null, pendingIce = [];
   let mic = null, cam = null, screen = null, shareOpts = savedOpts();
-  let discT = null;
+  let discT = null, upT = null;
+  // Kurulum adımları sıraya girer. İkisi odaya aynı anda girince art arda iki teklif doğar; iç içe işlenirse
+  // cevap "yalnızca alırım" diye çıkıyor, bağlantı kurulu görünürken partnerin sesi ve görüntüsü hiç gelmiyordu.
+  // Zaman sınırı: kapatılan bağlantıda bekleyen adım hiç bitmez, sırayı kilitlemesin.
+  let queue = Promise.resolve(), n = 0; // n: geçerli teklifin numarası; eski teklifin cevabı ve adayları karışmasın
+  const inTurn = (fn) => (queue = queue.then(() => Promise.race([fn(), new Promise((r) => setTimeout(r, 8000))]))
+    .catch((e) => console.debug('sinyal yok sayıldı', e))); // eski teklife geç gelen cevap vb.
   const remote = Object.fromEntries(SLOTS.map((s) => [s, new MediaStream()]));
   const levels = { me: 0, partner: 0 };
   const status = { mic: 'unknown', micError: '', connection: 'idle', route: '' };
@@ -88,12 +94,16 @@ export function createCall({ uid, send, onRemote, onState }) {
     } catch { /* ses ölçümü desteklenmiyor */ }
   }
 
-  function newPeer() {
+  function newPeer(id) {
+    n = id || 0;
     pc?.close();
     pendingIce = [];
     pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     const me = pc;
-    pc.onicecandidate = (e) => e.candidate && me === pc && send(partner, { t: 'ice', c: e.candidate.toJSON() });
+    // Kurulum takılırsa tarayıcının 'failed' demesi çok sürer (hiç demeyebilir): 10 sn'de bağlanmadıysa baştan kur
+    clearTimeout(upT);
+    upT = setTimeout(() => me === pc && ['new', 'connecting'].includes(pc.connectionState) && reconnect(), 10000);
+    pc.onicecandidate = (e) => e.candidate && me === pc && send(partner, { t: 'ice', c: e.candidate.toJSON(), ...(id ? { n: id } : {}) });
     pc.ontrack = (e) => {
       const slot = SLOTS[+e.transceiver.mid] ?? 'screen';
       const st = remote[slot];
@@ -139,9 +149,10 @@ export function createCall({ uid, send, onRemote, onState }) {
     if (tr[2] && screen) await tune(tr[2].sender, shareOpts);
   }
 
-  async function restart() {
+  const restart = () => inTurn(makeOffer);
+  async function makeOffer() {
     if (!partner) return;
-    newPeer();
+    const id = Date.now(), pc = newPeer(id);
     emit({ connection: 'connecting' });
     pc.addTransceiver('audio', { direction: 'sendrecv' });
     pc.addTransceiver('video', { direction: 'sendrecv' });
@@ -150,7 +161,7 @@ export function createCall({ uid, send, onRemote, onState }) {
     await attachTracks();
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    send(partner, { t: 'offer', sdp: offer.sdp });
+    if (partner) send(partner, { t: 'offer', sdp: offer.sdp, n: id });
   }
 
   function reconnect() {
@@ -159,31 +170,25 @@ export function createCall({ uid, send, onRemote, onState }) {
     else send(partner, { t: 'hello', force: true });
   }
 
-  async function onSignal(msg) {
-    try {
-      await handle(msg);
-    } catch (e) {
-      // Eski bir teklife gelen geç cevap vb.: yok say; bağlantı yeni teklifle kurulur.
-      console.debug('sinyal yok sayıldı', e);
-    }
-  }
+  const onSignal = (msg) => inTurn(() => handle(msg));
 
   async function handle(msg) {
     if (msg.from !== partner) return;
     if (msg.t === 'offer') {
-      newPeer();
+      if (msg.n && msg.n < n) return; // sırası geçmiş teklif
+      const pc = newPeer(msg.n);
       emit({ connection: 'connecting' });
       await pc.setRemoteDescription({ type: 'offer', sdp: msg.sdp });
       pc.getTransceivers().forEach((t) => (t.direction = 'sendrecv'));
       await attachTracks();
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      send(partner, { t: 'answer', sdp: answer.sdp });
+      if (partner) send(partner, { t: 'answer', sdp: answer.sdp, ...(msg.n ? { n: msg.n } : {}) });
       flush();
-    } else if (msg.t === 'answer' && pc && pc.signalingState === 'have-local-offer') {
+    } else if (msg.t === 'answer' && pc && pc.signalingState === 'have-local-offer' && (!msg.n || msg.n === n)) {
       await pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
       flush();
-    } else if (msg.t === 'ice') {
+    } else if (msg.t === 'ice' && (!msg.n || msg.n === n)) {
       if (pc?.remoteDescription) await pc.addIceCandidate(msg.c).catch(() => {});
       else pendingIce.push(msg.c);
     } else if (msg.t === 'hello' && isOfferer() && (msg.force || !pc || ['failed', 'closed', 'disconnected'].includes(pc.connectionState) || !pc.remoteDescription)) {
@@ -209,7 +214,7 @@ export function createCall({ uid, send, onRemote, onState }) {
     async setPartner(p) {
       if (p === partner) return;
       partner = p;
-      if (!p) { pc?.close(); pc = null; emit({ connection: 'idle', route: '' }); return; }
+      if (!p) { pc?.close(); pc = null; n = 0; emit({ connection: 'idle', route: '' }); return; }
       if (wantMic) await getMic();
       if (isOfferer()) restart();
       else send(partner, { t: 'hello' }); // teklifçi tarafı uyandır
