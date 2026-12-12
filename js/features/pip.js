@@ -24,7 +24,7 @@ export function createPip(ctx) {
     const v = d.createElement('video');
     v.autoplay = v.playsInline = v.muted = true;
     const mic = h('button', { title: 'Mikrofon', html: icon(ctx.call.micOn ? 'mic' : 'micOff') });
-    mic.onclick = () => { ctx.toggleMic(); mic.innerHTML = icon(ctx.call.micOn ? 'mic' : 'micOff'); };
+    mic.onclick = async () => { await ctx.toggleMic(); mic.innerHTML = icon(ctx.call.micOn ? 'mic' : 'micOff'); };
     const heart = h('button', { title: 'Kalp', html: icon('heart'), onclick: () => ctx.react('heart') });
     const back = h('button', { title: 'Geri dön', html: icon('full'), onclick: () => win.close() });
     d.body.append(c, v, h('div', { class: 'row' }, mic, heart, back));

@@ -13,7 +13,7 @@ export function createTabletop(ctx) {
   const layer = h('div', { id: 'tableLayer', hidden: true }, stage);
   const status = h('div', { class: 'tstatus' });
   const acts = h('div', { class: 'tacts' });
-  const micBtn = h('button', { title: 'Mikrofon', onclick: () => { ctx.toggleMic(); setTimeout(syncMic, 300); } });
+  const micBtn = h('button', { title: 'Mikrofon', onclick: async () => { await ctx.toggleMic(); syncMic(); } });
   const syncMic = () => { micBtn.innerHTML = icon(ctx.call?.micOn ? 'mic' : 'micOff'); };
   const bar = h('div', { class: 'tablebar', hidden: true },
     h('div', { class: 'tinfo' }, status, acts),

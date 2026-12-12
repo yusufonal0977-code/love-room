@@ -242,6 +242,13 @@ export function createSpotify(ctx) {
     if (!sheetBody || !document.body.contains(sheetBody)) { sheetBody = null; return; }
     const b = sheetBody;
     b.innerHTML = '';
+    // Telefonda mikrofon açıkken müzik görüşme sesi gibi boğulur: mikrofon ve kulaklık seçimi elinin altında
+    if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      const chip = (ic, name, on, fn) => h('button', { class: on ? 'sel' : '', html: `${icon(ic)} ${t(name)}`, onclick: async () => { await fn(); render(); } });
+      b.append(h('div', { class: 'row wrap' },
+        chip(ctx.call.micOn ? 'mic' : 'micOff', ctx.call.micOn ? 'Mikrofon açık' : 'Mikrofon kapalı', ctx.call.micOn, () => ctx.toggleMic()),
+        chip('headset', 'Kulaklıktayım', ctx.call.headset, () => ctx.call.setHeadset(!ctx.call.headset))));
+    }
     if (state) {
       const link = state.track ? `https://open.spotify.com/track/${state.track.split(':').pop()}` : state.uri ? `https://open.spotify.com/${state.uri.split(':')[1]}/${state.uri.split(':').pop()}` : '';
       b.append(h('div', { class: 'np' },

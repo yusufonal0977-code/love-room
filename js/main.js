@@ -114,6 +114,7 @@ function showGate() {
 window.__lrBack = () => {
   for (const m of document.querySelectorAll('.modal:not([hidden])')) { (m.querySelector('[data-close]') || m).click?.(); m.hidden = true; return true; }
   if (document.querySelector('.tour')) { document.querySelector('.tour .tourcard .link')?.click(); return true; }
+  const rm = document.querySelector('.remote:not([hidden]) .xclose'); if (rm) { rm.click(); return true; }
   if (Date.now() - backAt < 2000) return false; // ikinci basış: uygulama arka plana gider
   backAt = Date.now();
   toast(t('Çıkmak için tekrar geri bas'), 2000);
@@ -350,7 +351,7 @@ async function enterWorld(rid, fresh = false) {
     rid, myName: () => profile.name, mySide: () => profile.side ?? 'sun', myLook: () => profile.look ?? DEFAULT_LOOK, isHost,
     partnerProfile: () => partnerProfile, shared: () => shared,
     screenAudio: $('screenAudio'),
-    toggleScreen: () => $('screenBtn').onclick(),
+    toggleScreen: null, // alt çubukta tanımlanır
     toggleCam: () => $('camBtn').onclick(),
     camStreams: () => ({ me: call.camStream || null, partner: partnerP()?.cam ? bPartner.v.srcObject : null }),
     async shareMedia(stream) {
@@ -543,7 +544,7 @@ async function enterWorld(rid, fresh = false) {
       row('Bağlantı', { connected: 'bağlı', connecting: 'bağlanıyor…', new: 'bağlanıyor…', failed: 'kurulamadı', disconnected: 'koptu', idle: '—', closed: '—' }[st.connection] || st.connection, st.connection === 'connected'),
       st.route ? row('Yol', st.route, true) : null,
       h('div', { class: 'row wrap' },
-        h('button', { class: 'primary', onclick: async () => { await call.getMic(); call.reconnect(); tryPlay(); toast(t('Yeniden bağlanılıyor…')); closeSheet(); } }, t('Yeniden bağlan')),
+        h('button', { class: 'primary', onclick: async () => { await call.getMic(); call.reconnect(); tryPlay(); setBtn('micBtn', call.micOn); setIcon('micBtn', call.micOn ? 'mic' : 'micOff'); live.setPresence({ mic: call.micOn }); toast(t('Yeniden bağlanılıyor…')); closeSheet(); } }, t('Yeniden bağlan')),
         h('button', { onclick: () => { tryPlay(); toast(t('Ses açıldı')); } }, t('Sesi aç')),
       ),
       h('p', { class: 'small' }, t('Ses gelmiyorsa: iki taraf da sayfaya bir kez dokunsun, mikrofona izin verilsin. Kulaklık kullanmak yankıyı önler.')),
@@ -564,16 +565,17 @@ async function enterWorld(rid, fresh = false) {
   $('soundBtn').innerHTML = icon('sound') + `<span>${t('Sesi aç')}</span>`;
   $('micWarn').innerHTML = icon('micOff') + `<span>${t('Mikrofon kapalı')}</span>`;
   $('micBtn').onclick = async () => {
-    if (!call.micOn && call.status.mic !== 'ok' && !(await call.getMic())) return openDiag();
-    const on = call.toggleMic(); setBtn('micBtn', on); live.setPresence({ mic: on });
+    const on = await call.toggleMic(); setBtn('micBtn', on); live.setPresence({ mic: on });
     setIcon('micBtn', on ? 'mic' : 'micOff'); updateConn();
+    if (!on && call.status.mic === 'error') openDiag();
   };
   $('camBtn').onclick = async () => {
     const on = await call.toggleCam(); setBtn('camBtn', on); live.setPresence({ cam: on });
     setIcon('camBtn', on ? 'cam' : 'camOff');
     bMe.v.srcObject = call.camStream;
   };
-  $('screenBtn').onclick = async () => {
+  $('screenBtn').onclick = () => tv.remote(); // TV kumandası: link, yansıtma, ses
+  ctx.toggleScreen = async () => {
     // Telefonda tüm ekran paylaşılamaz: TV penceresindeki "Galeriden video / Kamera" seçenekleri açılır
     if (!call.canShareScreen) return tv.open();
     let opts;
@@ -743,6 +745,14 @@ async function enterWorld(rid, fresh = false) {
   $('appBtn').hidden = inApp(); // uygulamanın içindeyken gereksiz
   $('appBtn').onclick = () => { $('menu').hidden = true; openDownload(); };
   $('widgetBtn').onclick = () => { $('menu').hidden = true; openWidgets(); };
+  // Telefonda mikrofon açıkken film ya da müzik başlarsa ses boğulabilir (görüşme kipi): oturumda bir kez söyle
+  if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    const tip = setInterval(() => {
+      if (!call.micOn || call.headset || !(tv.playing || spotify.playing || DECOR.ytMusic)) return;
+      clearInterval(tip);
+      toast(t('Ses boğuk gelirse mikrofonu kapat. Kulaklık takılıysa TV kumandasında ya da pikapta kulaklık düğmesine bas.'), 7000);
+    }, 4000);
+  }
   // Uygulamada ekran yönü: otomatik (telefonun eğimi) → dikey → yatay (orient.js)
   if (window.LoveRoomApp?.orientation) {
     const NAMES = { auto: 'Ekran: otomatik', portrait: 'Ekran: hep dikey', landscape: 'Ekran: hep yatay' };

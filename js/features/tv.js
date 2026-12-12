@@ -18,6 +18,7 @@ import { DECOR, W, H } from '../scenes.js';
 import { t } from '../i18n.js';
 import { liveOverlay } from '../screenshare.js';
 import { applyOrient, flipOrient } from '../orient.js';
+import { createRemote } from './remote.js';
 
 const TV_RECT = [73, 13, 46, 26]; // salondaki ekran (sahne pikseli)
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -193,21 +194,51 @@ export function createTV(ctx) {
   const cSync = h('span', { class: 'csync' });
   const cPlay = h('button', { title: 'Oynat / durdur', onclick: () => togglePlay() });
   const thBtn = h('button', { class: 'thbtn', title: 'Sinema salonu: yanda kameralar ve sohbet', html: icon('chat'), onclick: () => setTheater(!theater) });
+  const cMic = h('button', { title: 'Mikrofon', html: icon('mic'), onclick: () => ctx.toggleMic() });
   let flipped = false; // ekran sinemada elle döndürüldü: çıkınca eski ayarına döner
   const cbar = h('div', { class: 'cinebar', hidden: true },
     h('div', { class: 'cinfo' }, cTitle, cSync),
     h('div', { class: 'cbtns' },
       cPlay,
-      h('button', { title: 'Eşitle', html: icon('link'), onclick: () => { applyState(true); toast('Eşitlendi'); } }),
+      h('button', { title: 'TV kumandası', html: icon('remote'), onclick: () => remote.toggle() }),
       h('button', { title: 'Kalp', class: 'love', html: icon('heart'), onclick: () => ctx.react('heart') }),
-      h('button', { title: 'Mikrofon', html: icon('mic'), onclick: (e) => { ctx.toggleMic(); e.currentTarget.innerHTML = icon(ctx.call.micOn ? 'mic' : 'micOff'); } }),
+      cMic,
       thBtn,
-      // Telefonda dikey/yatay: dikeyde film üstte, kameralar ve sohbet altta
-      app?.setOrientation ? h('button', { title: 'Ekranı döndür (dikey/yatay)', html: icon('rotate'), onclick: () => { flipped = true; flipOrient(); } }) : null,
       h('button', { title: 'Sadece film (tam ekran)', html: icon('full'), onclick: () => setFull(!full) }),
       h('button', { class: 'xclose', title: 'Sinemadan çık', html: icon('close'), onclick: () => setCinema(false) }),
     ));
   document.body.append(cbar);
+
+  // ---------- Kumanda ----------
+  // Ses: yalnızca bu cihaz (lr.tvVol). Site ve iframe'lerin sesine erişilemez: orada ses tuşları kapalıdır.
+  let userVol = (() => { const v = localStorage.getItem('lr.tvVol'); return v == null ? 100 : Math.max(0, Math.min(100, +v || 0)); })(), muted = false;
+  const sharingMe = () => !!ctx.call.screenStream && !castStream;
+  const remote = createRemote({
+    info: () => ({ on: !!(state || screenStream), title: cTitle.textContent, playing: localShare?.v ? !localShare.v.paused : !!state?.playing,
+      canSeek: !!localShare?.v || (!screenStream && !!syncable()), canSync: !screenStream && !!syncable(),
+      canVol: (screenStream && screenStream !== ctx.call.screenStream) || (!screenStream && !!syncable()), vol: userVol, muted, theater, full,
+      mic: ctx.call.micOn, headset: ctx.call.headset, sharing: sharingMe(), canScreen: ctx.call.canShareScreen }),
+    power: () => { if (sharingMe()) endShare(); if (state) set(live.ref('tv'), null); else if (cinema) setCinema(false); },
+    play: () => togglePlay(), seek: (d) => seekBy(d), sync: () => { applyState(true); toast('Eşitlendi'); },
+    volume: (d) => { muted = false; userVol = Math.max(0, Math.min(100, userVol + d)); localStorage.setItem('lr.tvVol', userVol); },
+    mute: () => { muted = !muted; }, theater: () => setTheater(!theater),
+    full: () => { if (!cinema) setCinema(true); setFull(!full); },
+    mic: () => ctx.toggleMic(),
+    headset: async () => { const on = !ctx.call.headset; await ctx.call.setHeadset(on); toast(t(on ? 'Kulaklık modu açık: mikrofon açıkken de ses boğulmaz' : 'Kulaklık modu kapalı'), 4000); },
+    heart: () => ctx.react('heart'), link: () => open(),
+    share: () => { if (sharingMe()) return endShare(); return ctx.call.canShareScreen ? void ctx.toggleScreen() : void shareFile(); },
+    count: () => set(live.ref('tv/count'), now() + 3500),
+    // Telefonda dikey/yatay: dikeyde film üstte, kameralar ve sohbet altta
+    rotate: app?.setOrientation ? () => { flipped = cinema; flipOrient(); } : null,
+  });
+  function endShare() { stopLocal(); ctx.shareMedia(null); }
+  function seekBy(d) {
+    const v = localShare?.v;
+    if (v) { v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + d)); return; }
+    if (!syncable()) return;
+    publish({ pos: Math.max(0, current() + d), playing: !!state.playing, wait: null });
+    applyState(true);
+  }
 
   // ---------- Sinema salonu: solda film, sağ üstte kameralar, sağ altta sohbet ----------
   const camMe = h('video', { autoplay: true, playsInline: true, muted: true });
@@ -255,6 +286,7 @@ export function createTV(ctx) {
     game.setCinema(on);
     document.body.classList.toggle('cinema', on);
     cbar.hidden = !on;
+    if (!on) remote.close();
     if (on && game.me.scene !== 'salon') { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 300); }
     else if (on && game.me.seat < 0) { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 100); }
     if (on && (wantTheater() || nativeOn)) setTheater(true, false);
@@ -267,6 +299,8 @@ export function createTV(ctx) {
     if (on) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
+  let micWas = null;
+  function micIcon() { const on = ctx.call.micOn; if (on !== micWas) { micWas = on; cMic.innerHTML = icon(on ? 'mic' : 'micOff'); } }
   function updateBar() {
     cTitle.textContent = screenStream ? (localShare ? t('Sen paylaşıyorsun · {name}', { name: t(localShare.name) }) : t('Paylaşım')) : state?.title || '';
     const playing = localShare?.v ? !localShare.v.paused : state?.playing;
@@ -505,7 +539,8 @@ export function createTV(ctx) {
     placeNative();
     if (box.hidden) return;
     const inSalon = game.me.scene === 'salon';
-    const vol = inSalon || cinema ? 100 : 25;
+    const vol = Math.round((inSalon || cinema ? 1 : 0.25) * (muted ? 0 : userVol));
+    micIcon();
     if (ytReady && yt.getVolume?.() !== vol) yt.setVolume(vol);
     file.volume = vol / 100;
     ctx.screenAudio.volume = (vol / 100) * liveBar.volume();
@@ -623,6 +658,8 @@ export function createTV(ctx) {
     open,
     place,
     get active() { return !!state; },
+    get playing() { return !!(state?.playing || screenStream || nativeOn); },
+    remote: (on) => (on ? remote.open() : remote.toggle()),
     setScreen(stream) {
       screenStream = stream && stream.getVideoTracks().length ? stream : null;
       if (!screenStream) stopLocal();

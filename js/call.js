@@ -32,18 +32,36 @@ export function createCall({ uid, send, onRemote, onState }) {
   let audioCtx = null;
   const emit = (patch) => { Object.assign(status, patch); onState?.({ ...status, ...patch }); };
 
-  async function getMic() {
+  // Mikrofon kapatılınca yalnızca susturulmaz, tamamen bırakılır: yankı gidermeli bir mikrofon açık kaldıkça Android
+  // telefonu "görüşme" kipine alır; TV ve pikap boğuk arama sesinden çıkar, ses düzeyi de sıfıra inmez.
+  // "Kulaklıktayım" seçiliyse yankı giderme istenmez (kulaklıkta yankı olmaz): mikrofon açıkken de kip değişmez.
+  let wantMic = true, micReq = null;
+  const headset = () => { try { return localStorage.getItem('lr.headset') === '1'; } catch { return false; } };
+  const getMic = () => (micReq ??= openMic().finally(() => (micReq = null)));
+  async function openMic() {
     if (mic) return mic;
+    wantMic = true;
+    const fx = !headset();
     try {
-      mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: fx, noiseSuppression: fx, autoGainControl: fx } });
+      if (!wantMic) { s.getTracks().forEach((x) => x.stop()); return null; } // izin beklenirken kapatıldı
+      mic = s;
       meter('me', mic);
       emit({ mic: 'ok', micError: '' });
       if (pc) await attachTracks();
     } catch (e) {
-      mic = null;
+      mic = null; wantMic = false;
       emit({ mic: 'error', micError: mediaError(e, 'Mikrofon') });
     }
     return mic;
+  }
+
+  async function dropMic() {
+    wantMic = false;
+    mic?.getTracks().forEach((x) => x.stop());
+    mic = null;
+    meters.me?.disconnect(); delete meters.me; levels.me = 0;
+    await attachTracks();
   }
 
   /** Ses seviyesi: konuşan kişinin isminin yanında dalga gösterilir. */
@@ -192,15 +210,20 @@ export function createCall({ uid, send, onRemote, onState }) {
       if (p === partner) return;
       partner = p;
       if (!p) { pc?.close(); pc = null; emit({ connection: 'idle', route: '' }); return; }
-      await getMic();
+      if (wantMic) await getMic();
       if (isOfferer()) restart();
       else send(partner, { t: 'hello' }); // teklifçi tarafı uyandır
     },
-    get micOn() { return !!mic?.getAudioTracks()[0]?.enabled; },
-    toggleMic() {
-      const t = mic?.getAudioTracks()[0];
-      if (t) t.enabled = !t.enabled;
-      return !!t?.enabled;
+    get micOn() { return !!mic; },
+    /** Aç / kapat; yeni durumu döndürür. Açılamadıysa status.mic 'error' olur. */
+    async toggleMic() {
+      if (mic || micReq) await dropMic(); else await getMic();
+      return !!mic;
+    },
+    get headset() { return headset(); },
+    async setHeadset(on) {
+      try { localStorage.setItem('lr.headset', on ? '1' : '0'); } catch { /* gizli sekme */ }
+      if (mic) { await dropMic(); await getMic(); }
     },
     async toggleCam() {
       if (cam) {

@@ -122,6 +122,50 @@ body.cinema #top { background: linear-gradient(rgba(0,0,0,.4), transparent); }
 @media (max-width: 380px) { .cbtns button { width: 38px; } }
 .cbtns button.on { background: var(--sun); color: #1a1608; }
 
+/* TV kumandası: kedi kulaklı, pembe, piksel köşeli */
+.remote { --rm: #ff9db5; --rmd: #d9688a; --rmk: #2a1a24; position: fixed; z-index: 17; right: max(14px, env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); width: 186px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--rm); border: 3px solid var(--rmk); border-radius: 26px; box-shadow: inset 0 -6px 0 var(--rmd), 0 12px 30px rgba(0,0,0,.45); animation: rmin .22s cubic-bezier(.2,.9,.3,1.2); transition: transform .12s; }
+.remote[hidden], .rmbars[hidden] { display: none; }
+@keyframes rmin { from { transform: translateY(30px) rotate(4deg); opacity: 0; } }
+.remote.press { transform: translateY(1px) scale(.99); }
+.remote .ear { position: absolute; top: -20px; width: 40px; height: 26px; background: var(--rmk); z-index: -1; clip-path: polygon(0 100%, 18% 0, 100% 100%); }
+.remote .ear::after { content: ''; position: absolute; inset: 7px 9px 0 6px; background: #ffd1dc; clip-path: inherit; }
+.remote .ear.l { left: 18px; } .remote .ear.r { right: 18px; transform: scaleX(-1); }
+.rmhead { display: flex; align-items: center; justify-content: space-between; }
+.remote button { padding: 0; border: 0; background: var(--rmk); color: #ffe9ef; display: grid; place-items: center; font: inherit; font-size: 15px; cursor: pointer; touch-action: manipulation; }
+.remote button:active { transform: translateY(2px); }
+.remote button:disabled { opacity: .35; }
+.remote button .ic { width: 18px; height: 18px; margin: 0; }
+.remote .rmpower, .remote .xclose { width: 34px; height: 34px; border-radius: 50%; box-shadow: none; }
+.remote .rmpower { background: #e0473f; color: #fff; }
+.remote .xclose { background: var(--rmd); border: 0; }
+.rmface { display: flex; gap: 9px; align-items: center; }
+.rmface .eye { width: 7px; height: 10px; border-radius: 3px; background: var(--rmk); animation: rmblink 4.5s infinite; }
+.rmface .nose { width: 8px; height: 5px; border-radius: 2px 2px 4px 4px; background: #c9436b; margin-top: 8px; }
+.remote.press .eye, .remote.off .eye { height: 3px; animation: none; }
+@keyframes rmblink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.15); } }
+.rmlcd { background: #23352c; color: #a8f0b8; border-radius: 10px; padding: 6px 9px; font-size: 12px; min-height: 42px; }
+.rmlcd b { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rmlcd > div { display: flex; gap: 6px; align-items: center; min-height: 14px; }
+.rmbars { display: flex; gap: 2px; } .rmbars i { width: 5px; height: 9px; background: rgba(168,240,184,.22); } .rmbars i.f { background: #a8f0b8; }
+.rmpad { align-self: center; width: 132px; height: 132px; border-radius: 50%; background: var(--rmd); display: grid; grid-template: 42px 48px 42px / 42px 48px 42px; }
+.rmpad button { background: none; color: var(--rmk); font-size: 16px; font-weight: 600; }
+.remote .rmup, .remote .rmdown { font-size: 24px; }
+.rmup { grid-area: 1 / 2; } .rmback { grid-area: 2 / 1; } .rmok { grid-area: 2 / 2; } .rmfwd { grid-area: 2 / 3; } .rmdown { grid-area: 3 / 2; }
+.remote .rmok { background: var(--rmk); color: #ffe9ef; border-radius: 50%; }
+.rmkeys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rmkeys button { height: 34px; border-radius: 11px; } .remote .rmkeys .txt { font-size: 12px; }
+.remote .rmkeys button.on { background: var(--sun); color: #1a1608; } .remote .rmkeys .love { color: #ff8fab; }
+.rmfoot { display: flex; gap: 6px; padding-bottom: 5px; }
+.remote .rmtxt { flex: 1; min-width: 0; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; background: #fff3d6; color: var(--rmk); }
+.rmtxt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Yatay telefon: iki sütun, ekrana sığar */
+@media (orientation: landscape) and (max-height: 520px) {
+  .remote { width: 300px; display: grid; grid-template-columns: 124px minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: 10px; bottom: max(8px, env(safe-area-inset-bottom)); border-radius: 22px; }
+  .rmhead { grid-column: 2; } .rmlcd { grid-column: 2; min-height: 0; } .rmkeys { grid-column: 2; } .rmfoot { grid-column: 1 / -1; }
+  .rmpad { grid-area: 1 / 1 / 4 / 2; width: 124px; height: 124px; grid-template: 38px 48px 38px / 38px 48px 38px; }
+}
+@media (prefers-reduced-motion: reduce) { .remote, .rmface .eye { animation: none; } }
+
 /* Sinema salonu: açılır pencere yok; solda film, sağ üstte kameralar, sağ altta sohbet */
 body.theater { --ths: clamp(260px, 26vw, 380px); --thbar: 96px; }
 body.theater #tvLayer { z-index: 15; }
