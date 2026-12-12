@@ -4,6 +4,7 @@ import { pickQuality } from './screenshare.js';
 import { connectApp, inApp, openDownload, openWidgets, PLAY_URL } from './features/app.js';
 import { createRadio } from './features/radio.js';
 import { startTour } from './features/tour.js';
+import { createNews } from './features/news.js';
 import { acceptInvite, createRoom, getProfile, getRoom, joinLive, readInvite, saveProfile } from './net.js';
 import { createGame } from './game.js';
 import { createCall } from './call.js';
@@ -554,7 +555,7 @@ async function enterWorld(rid, fresh = false) {
   setIcon('camBtn', 'camOff'); setIcon('screenBtn', 'screen'); setIcon('heartBtn', 'heart'); setIcon('hugBtn', 'hug'); setIcon('kissBtn', 'kiss'); setIcon('hubBtn', 'grid'); setIcon('shareBtn', 'share'); setIcon('menuBtn', 'menu');
   // Menü karoları: simge + tek kelime
   const tile = (id, name) => { const e = $(id).querySelector('.mico'); if (e) e.innerHTML = icon(name); };
-  [['editBtn', 'user'], ['zoomBtn', 'eye'], ['fullBtn', 'full'], ['appBtn', 'phone'], ['widgetBtn', 'widget'], ['orientBtn', 'rotate'], ['tourBtn', 'help'],
+  [['editBtn', 'user'], ['zoomBtn', 'eye'], ['fullBtn', 'full'], ['appBtn', 'phone'], ['widgetBtn', 'widget'], ['orientBtn', 'rotate'], ['tourBtn', 'help'], ['newsBtn', 'sparkle'],
     ['logoutBtn', 'logout'], ['deleteBtn', 'trash'], ['copyBtn', 'copy'], ['notifBtn', 'bell'], ['feedbackBtn', 'chat'], ['shareAppBtn', 'share'], ['rateBtn', 'star']].forEach(([id, n]) => tile(id, n));
   document.querySelector('.langrow .gl').innerHTML = icon('globe');
   $('soundBtn').innerHTML = icon('sound') + `<span>${t('Sesi aç')}</span>`;
@@ -721,13 +722,17 @@ async function enterWorld(rid, fresh = false) {
     ));
   }
 
-  // Yeni gelene önce kısa tur; ev yeni kurulduysa ardından davet linki için menü açılır
+  const news = createNews(Object.assign(ctx, { decor, kitchen }), { profile, save: (v) => saveProfile(user.uid, { news: v }).catch((e) => console.warn('yenilikler', e)) });
+  // Yeni gelene önce kısa tur; eskilere güncellemeyle gelen yenilikler; ev yeni kurulduysa ardından davet linki için menü açılır
   if (!profile.tourSeen && (newcomer || fresh)) {
     setTimeout(() => startTour(() => {
       profile.tourSeen = true; saveProfile(user.uid, { tourSeen: true }).catch(() => {});
+      news.skipAll();
       waiting.maybe();
     }), 800);
-  } else setTimeout(() => waiting.maybe(), 600);
+  } else if (spotifyReturn) setTimeout(() => waiting.maybe(), 600); // Spotify'dan dönüşte araya girmesin, sonraki açılışta çıkar
+  else setTimeout(() => news.maybe(() => waiting.maybe()), 900);
+  $('newsBtn').onclick = () => { $('menu').hidden = true; news.open(); };
   // Partnere "evdeyim" bildirimi (sunucu: partner şu an evdeyse ya da bugün aldıysa göndermez) ve bir kerelik bildirim önerisi
   setTimeout(() => { if (!document.hidden) push.notify('home'); }, 30_000);
   setTimeout(() => push.suggest(), 45_000);

@@ -575,6 +575,28 @@ button.big { font-size: 20px; padding: 14px 22px; }
 
 .tourmedia { display: block; width: 100%; max-height: 34vh; object-fit: cover; object-position: 50% 80%; border-radius: 10px; margin-bottom: 12px; background: #0d0b1a; image-rendering: pixelated; aspect-ratio: 540 / 576; }
 .tourmedia[hidden] { display: none; }
+/* Yenilikler rehberi: resim + Önce / Şimdi */
+.newsdim { position: absolute; inset: 0; background: rgba(8, 6, 3, .72); }
+.tourcard.newscard { width: min(400px, calc(100vw - 24px)) !important; max-height: calc(100dvh - 24px); overflow: auto; padding: 14px; }
+.newspic { position: relative; border-radius: 10px; overflow: hidden; background: #0d0b07; margin-bottom: 12px; aspect-ratio: 168 / 92; }
+.newspic canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.newstag { position: absolute; left: 8px; bottom: 8px; padding: 4px 10px; border-radius: 8px; background: rgba(13, 11, 7, .86); color: var(--sun); font-size: 13px; }
+.newstag[hidden], .newscard .tourdots[hidden] { display: none; }
+.newshead { display: block; opacity: .75; margin-bottom: 2px; }
+.newshead, .newscard b { text-align: left; }
+.newscard b { font-size: 19px; margin-bottom: 10px; }
+.newsrow { text-align: left; display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.45; margin-bottom: 8px; }
+.newsrow i { font-style: normal; font-size: 12px; text-align: center; padding: 2px 0; border-radius: 7px; background: var(--sun); color: #1d1810; }
+.newsrow.was { opacity: .72; }
+.newsrow.was i { background: rgba(255, 246, 216, .16); color: var(--ink); }
+.newscard .tourdots { margin: 12px 0; }
+.newscard .row { flex-wrap: nowrap; }
+.newscard .row button { white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .tourcard.newscard { width: min(720px, calc(100vw - 24px)) !important; display: grid; grid-template-columns: 1fr 1.1fr; gap: 14px; align-items: center; }
+  .newscard .newspic { margin: 0; }
+  .newscard .tourdots { margin: 8px 0; }
+}
 
 /* Meyhane: masada oturanlara garsonu çağırma düğmesi */
 
