@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
         + "window.LoveRoomApp={session:function(j){p('session',[j])},logout:function(){p('logout',[])},"
         + "petImage:function(k,d){p('petImage',[k,d])},sceneArt:function(k,d){p('sceneArt',[k,d])},refresh:function(){p('refresh',[])},"
         + "googleLogin:function(){p('googleLogin',[])},orientation:function(){return st.orientation},"
-        + "setOrientation:function(o){st.orientation=o==='portrait'?'portrait':'landscape';p('setOrientation',[st.orientation])},"
+        + "setOrientation:function(o){st.orientation=o==='portrait'||o==='landscape'?o:'auto';p('setOrientation',[st.orientation])},"
         + "canPinWidget:function(){return !!st.canPin},pinWidget:function(k){p('pinWidget',[k]);return !!st.canPin},"
         + "version:function(){return st.version},saveImage:function(d,n){p('saveImage',[String(d),n]);return true},"
         + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true},review:function(){p('review',[])},"
@@ -294,10 +294,11 @@ public class MainActivity extends Activity {
     if (!on) applyOrientation(this);
     else setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); // video tam ekranı hep yatay
   }
-  /** Kayıtlı ekran yönü: varsayılan yatay (sensörle iki yatay yön), istenirse dikey. */
+  /** Kayıtlı ekran yönü: varsayılan otomatik (telefonun eğimi), istenirse hep dikey ya da hep yatay. */
   static void applyOrientation(Activity a) {
-    String o = Bridge.prefs(a).getString("orientation", "landscape");
-    a.setRequestedOrientation("portrait".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    String o = Bridge.prefs(a).getString("orient2", "auto");
+    a.setRequestedOrientation("portrait".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        : "landscape".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR);
   }
   /** Uygulama içi yorum: Google günlük sınırı aşılınca pencereyi hiç göstermez ve hemen biter; o zaman Play sayfası açılır. */
   void requestReview() {

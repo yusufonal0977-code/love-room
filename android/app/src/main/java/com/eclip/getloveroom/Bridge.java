@@ -55,10 +55,10 @@ public class Bridge {
   }
   /** Bir şey değişti (çizim, hayvan bakımı): widget'ları hemen yenile. */
   @JavascriptInterface public void refresh() { WidgetWorker.runNow(ctx); }
-  /** Ekran yönü: "landscape" (varsayılan) ya da "portrait"; telefonda kalıcı. */
-  @JavascriptInterface public String orientation() { return prefs(ctx).getString("orientation", "landscape"); }
+  /** Ekran yönü: "auto" (varsayılan, telefonun eğimi), "portrait" ya da "landscape"; telefonda kalıcı. Eski "orientation" anahtarı okunmaz: orada hep yatay varsayılandı. */
+  @JavascriptInterface public String orientation() { return prefs(ctx).getString("orient2", "auto"); }
   @JavascriptInterface public void setOrientation(String o) {
-    prefs(ctx).edit().putString("orientation", "portrait".equals(o) ? "portrait" : "landscape").apply();
+    prefs(ctx).edit().putString("orient2", "portrait".equals(o) || "landscape".equals(o) ? o : "auto").apply();
     MainActivity a = act.get();
     if (a != null) a.runOnUiThread(() -> { MainActivity.applyOrientation(a); a.refreshShim(); });
   }

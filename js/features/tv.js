@@ -17,6 +17,7 @@ import { serverTimestamp, set, now } from '../fb.js';
 import { DECOR, W, H } from '../scenes.js';
 import { t } from '../i18n.js';
 import { liveOverlay } from '../screenshare.js';
+import { applyOrient, flipOrient } from '../orient.js';
 
 const TV_RECT = [73, 13, 46, 26]; // salondaki ekran (sahne pikseli)
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -192,6 +193,7 @@ export function createTV(ctx) {
   const cSync = h('span', { class: 'csync' });
   const cPlay = h('button', { title: 'Oynat / durdur', onclick: () => togglePlay() });
   const thBtn = h('button', { class: 'thbtn', title: 'Sinema salonu: yanda kameralar ve sohbet', html: icon('chat'), onclick: () => setTheater(!theater) });
+  let flipped = false; // ekran sinemada elle döndürüldü: çıkınca eski ayarına döner
   const cbar = h('div', { class: 'cinebar', hidden: true },
     h('div', { class: 'cinfo' }, cTitle, cSync),
     h('div', { class: 'cbtns' },
@@ -201,7 +203,7 @@ export function createTV(ctx) {
       h('button', { title: 'Mikrofon', html: icon('mic'), onclick: (e) => { ctx.toggleMic(); e.currentTarget.innerHTML = icon(ctx.call.micOn ? 'mic' : 'micOff'); } }),
       thBtn,
       // Telefonda dikey/yatay: dikeyde film üstte, kameralar ve sohbet altta
-      app?.setOrientation ? h('button', { title: 'Ekranı döndür (dikey/yatay)', html: icon('rotate'), onclick: () => app.setOrientation(app.orientation?.() === 'portrait' ? 'landscape' : 'portrait') }) : null,
+      app?.setOrientation ? h('button', { title: 'Ekranı döndür (dikey/yatay)', html: icon('rotate'), onclick: () => { flipped = true; flipOrient(); } }) : null,
       h('button', { title: 'Sadece film (tam ekran)', html: icon('full'), onclick: () => setFull(!full) }),
       h('button', { class: 'xclose', title: 'Sinemadan çık', html: icon('close'), onclick: () => setCinema(false) }),
     ));
@@ -249,7 +251,7 @@ export function createTV(ctx) {
   function setCinema(on) {
     if (on && !state && !screenStream) on = false;
     cinema = on;
-    if (!on) { setFull(false); setTheater(false, false); }
+    if (!on) { setFull(false); setTheater(false, false); if (flipped) { flipped = false; applyOrient(); } }
     game.setCinema(on);
     document.body.classList.toggle('cinema', on);
     cbar.hidden = !on;

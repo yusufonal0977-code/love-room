@@ -6,6 +6,7 @@
 // çevirilerini tools/i18n/extraN.tsv'ye yaz. Yalnızca herkeste çalışan özellikler; Play'de onay bekleyen sürüme bağlı olanlar konmaz.
 import { h } from '../ui.js';
 import { t, locale } from '../i18n.js';
+import { orientKnown } from '../orient.js';
 import { DECOR, DEFAULT_STATE, SCENES, layout } from '../scenes.js';
 import { R, OUT, PANTS, SHIRT, characterSprites } from '../art.js';
 import { PARQUETS } from '../salon-pix.js';
@@ -81,8 +82,22 @@ function match(g, time, looks) {
   if (flash) R(g, 0, 0, PW, PH, 'rgba(255,255,255,0.7)');
 }
 
-/** En yeni en üstte. run(ctx): "Hemen dene". */
+/** Dikeyden yataya dönen telefon, ekranında salon. */
+const mini = document.createElement('canvas'); mini.width = PW; mini.height = PH;
+function phone(g, time) {
+  const m = mini.getContext('2d'); m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, PW, PH); room(m, 'salon', time, [0, 0]);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2a2140'; g.fillRect(0, 0, PW, PH);
+  const wide = (time % 4) >= 2, [w, h] = wide ? [132, 72] : [46, 82], x = (PW - w) >> 1, y = (PH - h) >> 1;
+  g.fillStyle = '#0d0b1a'; g.fillRect(x, y, w, h); g.fillStyle = '#fcdf4b'; g.fillRect(x - 1, y + 2, 1, h - 4); g.fillRect(x + w, y + 2, 1, h - 4); g.fillRect(x + 2, y - 1, w - 4, 1); g.fillRect(x + 2, y + h, w - 4, 1);
+  if (wide) g.drawImage(mini, 20, 8, w - 12, h - 6, x + 6, y + 3, w - 12, h - 6); else g.drawImage(mini, 18, 8, w - 6, h - 12, x + 3, y + 6, w - 6, h - 12);
+  g.restore();
+}
+
+/** En yeni en üstte. when: koşul sağlanıyorsa gösterilir. run(ctx): "Hemen dene". */
 const NEWS = [
+  { id: 'egim', when: () => orientKnown.ok, title: 'Ekran telefonuna uyuyor', // yalnızca uygulamada ve eğim okunabiliyorsa
+    was: 'Uygulama hep yatay açılıyordu.', now: 'Telefonu nasıl tutuyorsan öyle açılır. Hep dikey ya da hep yatay istersen menüdeki "Ekran yönü"nden seç.',
+    pic: (g, s) => phone(g, s) },
   { id: 'parke', title: 'Parkeyi değiştirebilirsin',
     was: 'Zeminde tek bir tahta deseni vardı.', now: 'Dört parke deseni var: klasik, geniş tahta, balıksırtı ve hasır. Oda oda seçilir.',
     cta: 'Parkeyi seç', run: (c) => c.decor.open('paint', 'salon'),
@@ -102,7 +117,7 @@ const NEWS = [
 ];
 
 export function createNews(ctx, { profile, save }) {
-  const active = () => [...eventCards(), ...NEWS];
+  const active = () => [...eventCards(), ...NEWS.filter((n) => !n.when || n.when())];
   const mark = (ids) => {
     const add = ids.filter((id) => !profile.news?.[id]);
     if (!add.length) return;

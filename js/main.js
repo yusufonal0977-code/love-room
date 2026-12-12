@@ -4,6 +4,7 @@ import { pickQuality } from './screenshare.js';
 import { connectApp, inApp, openDownload, openWidgets, PLAY_URL } from './features/app.js';
 import { createRadio } from './features/radio.js';
 import { startTour } from './features/tour.js';
+import { applyOrient, cycleOrient, orientPref } from './orient.js';
 import { createNews } from './features/news.js';
 import { acceptInvite, createRoom, getProfile, getRoom, joinLive, readInvite, saveProfile } from './net.js';
 import { createGame } from './game.js';
@@ -43,6 +44,8 @@ import { auth, db, get, ref, remove, runTransaction, update } from './fb.js';
 import { initI18n, t, lang, locale, langPicker } from './i18n.js';
 import { deleteUser, GoogleAuthProvider, reauthenticateWithPopup } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
+
+applyOrient(); // uygulamada ekran, telefon nasıl tutuluyorsa öyle açılır
 
 // ---------- Hakkımızda ve hukuki metinler (uygulama içi pencere) ----------
 function openLegal(id) {
@@ -690,7 +693,7 @@ async function enterWorld(rid, fresh = false) {
     $('menu').hidden = true;
     const d = document.documentElement;
     if (document.fullscreenElement) return document.exitFullscreen();
-    if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+    if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); // yön zorlanmaz: telefon nasıl tutuluyorsa öyle
     else toast(t('iPhone\'da tam ekran için: Paylaş → "Ana Ekrana Ekle", sonra oradan aç.'), 5000);
   }
 
@@ -740,12 +743,12 @@ async function enterWorld(rid, fresh = false) {
   $('appBtn').hidden = inApp(); // uygulamanın içindeyken gereksiz
   $('appBtn').onclick = () => { $('menu').hidden = true; openDownload(); };
   $('widgetBtn').onclick = () => { $('menu').hidden = true; openWidgets(); };
-  // Uygulamada ekran yönü: varsayılan yatay, istenirse dikey (telefonda kalıcı)
-  const app = window.LoveRoomApp;
-  if (app?.orientation) {
-    const label = () => ($('orientBtn').title = t(app.orientation() === 'portrait' ? 'Ekran: dikey (yataya çevir)' : 'Ekran: yatay (dikeye çevir)'));
+  // Uygulamada ekran yönü: otomatik (telefonun eğimi) → dikey → yatay (orient.js)
+  if (window.LoveRoomApp?.orientation) {
+    const NAMES = { auto: 'Ekran: otomatik', portrait: 'Ekran: hep dikey', landscape: 'Ekran: hep yatay' };
+    const label = () => ($('orientBtn').title = t(NAMES[orientPref()]));
     $('orientBtn').hidden = false; label();
-    $('orientBtn').onclick = () => { app.setOrientation(app.orientation() === 'portrait' ? 'landscape' : 'portrait'); setTimeout(label, 300); };
+    $('orientBtn').onclick = () => { toast(t(NAMES[cycleOrient()])); label(); };
   }
   if (spotifyReturn) {
     if (spotifyReturn.error) toast(spotifyReturn.error, 6000);
