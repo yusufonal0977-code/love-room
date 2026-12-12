@@ -392,6 +392,10 @@ public class MainActivity extends Activity {
     if (siteBack()) return;
     web.evaluateJavascript("window.__lrBack ? window.__lrBack() : false", (r) -> { if (!"true".equals(r)) moveTaskToBack(true); });
   }
-  @Override protected void onPause() { super.onPause(); WidgetWorker.runNow(this); }
+  @Override protected void onPause() { super.onPause(); frontAt = 0; WidgetWorker.runNow(this); }
+  /** Yayın ekranın film bölümünü kırpar: uygulama önde değilken (başka uygulama, bildirim paneli, küçük pencere) o bölgede özel şeyler olabilir, kare gönderilmez. */
+  private volatile long frontAt = 0;
+  @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); frontAt = f ? android.os.SystemClock.uptimeMillis() : 0; }
+  boolean castFront() { long t = frontAt; return t > 0 && android.os.SystemClock.uptimeMillis() - t > 600 && !(Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode()); }
   @Override protected void onDestroy() { castStop(); CastService.host = null; siteClose(); super.onDestroy(); }
 }

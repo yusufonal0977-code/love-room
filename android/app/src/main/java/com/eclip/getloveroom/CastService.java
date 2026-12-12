@@ -89,7 +89,7 @@ public class CastService extends Service {
         if (img == null) return;
         long now = System.currentTimeMillis();
         MainActivity a = host;
-        if (now - last < 36 || a == null || !a.castReady()) return; // en çok ~25 kare/sn
+        if (now - last < 36 || a == null || !a.castFront() || !a.castReady()) return; // en çok ~25 kare/sn
         last = now;
         Image.Plane p = img.getPlanes()[0];
         ByteBuffer buf = p.getBuffer();
