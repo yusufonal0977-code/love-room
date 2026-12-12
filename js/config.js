@@ -2,7 +2,7 @@
 // Firebase'in güvenliği database.rules.json'da; TURN ve Spotify bilgileri istemci kullanımı için tasarlanmıştır.
 export const firebaseConfig = {
   apiKey: 'AIzaSyCrFiwx-bcYCBKXWHYoK0EQvnmxr3teUdU',
-  authDomain: 'love-room-aaf7e.firebaseapp.com',
+  authDomain: 'getloveroom.com', // giriş yardımcısı __/auth altında; eski: love-room-aaf7e.firebaseapp.com
   databaseURL: 'https://love-room-aaf7e-default-rtdb.europe-west1.firebasedatabase.app',
   projectId: 'love-room-aaf7e',
   storageBucket: 'love-room-aaf7e.firebasestorage.app',
