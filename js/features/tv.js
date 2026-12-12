@@ -340,7 +340,7 @@ export function createTV(ctx) {
   let micWas = null;
   function micIcon() { const on = ctx.call.micOn; if (on !== micWas) { micWas = on; cMic.innerHTML = icon(on ? 'mic' : 'micOff'); } }
   function updateBar() {
-    cTitle.textContent = screenStream ? (localShare ? t('Sen paylaşıyorsun · {name}', { name: t(localShare.name) }) : t('Paylaşım')) : state?.title || '';
+    cTitle.textContent = screenStream ? (localShare ? t('Sen paylaşıyorsun · {name}', { name: t(localShare.name) }) : (castStream || watchCast(state)) && state?.title || t('Paylaşım')) : state?.title || '';
     const playing = localShare?.v ? !localShare.v.paused : siteCtl() ? svLast.s : state?.playing;
     cPlay.innerHTML = icon(playing ? 'pause' : 'play');
     cPlay.hidden = !!screenStream && !localShare?.v && !siteCtl();
@@ -459,7 +459,7 @@ export function createTV(ctx) {
     return !p?.drm || tryDrm;
   }
   function openNative(url) {
-    nativeOn = true; nativeBar.hidden = false;
+    nativeOn = true; nativeBar.hidden = false; box.classList.add('native');
     // Ayrı tarayıcı düz bir dikdörtgene oturur: odaya yakınlaşan sinema yerine hep sinema salonu düzeni
     if (cinema && !theater) setTheater(true, false);
     nbHost.textContent = (parseLink(url)?.host || '') + ' · ' + t('uygulamanın tarayıcısında');
@@ -468,7 +468,7 @@ export function createTV(ctx) {
   }
   function closeNative() {
     if (!nativeOn) return;
-    nativeOn = false; nativeLoaded = nativeNav = nativeKey = ''; nativeBar.hidden = true; nativeHint.hidden = true; tryDrm = false;
+    nativeOn = false; nativeLoaded = nativeNav = nativeKey = ''; nativeBar.hidden = true; box.classList.remove('native'); nativeHint.hidden = true; tryDrm = false;
     app?.castStop?.(); castFinish(); castAsked = false; nbCast.hidden = true;
     app?.siteClose?.();
   }

@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
       }
       return ins;
     });
+    if ("deneme".equals(BuildConfig.BUILD_TYPE)) WebView.setWebContentsDebuggingEnabled(true);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
