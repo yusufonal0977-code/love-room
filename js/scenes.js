@@ -7,6 +7,7 @@ import { R, shade } from './art.js';
 import { C, CATALOG, plant } from './decor.js';
 import { drawSomine, drawSomineClock, armchair as pixArmchair, drawBalkon, drawCity, railing, lightChain, candleTable, foosball, poolTable as pixPool, flower as pixFlower, drawHobi, drawHobiDyn, gameTable, drawYatak, drawYatakDyn, blanket as pixBlanket, drawMutfak, drawMutfakDyn, kitchenTable } from './rooms-pix.js';
 import { drawSalon, drawSalonDyn, sofaBack, lamp as pixLamp, jarTable, plant as pixPlant } from './salon-pix.js';
+import { isXmas, XMAS_PROPS, XMAS_LIGHTS } from './xmas.js';
 import { chessTable, chessChairN, chessChairS, puzzleTable, puzzleSeats, gameCushions } from './tables-pix.js';
 
 export const W = 192, H = 144, WALL = 50;
@@ -27,6 +28,12 @@ export const DECOR = {
   puzzle: null, // { canvas, thumb, left }: hobi köşesindeki yapboz masası (puzzle.js)
 };
 export const bump = () => DECOR.v++;
+
+// Yılbaşı süsleri (xmas.js): açılışta ve dakikada bir tarihe bakılır, dönem başlayınca/bitince yerleşim yenilenir. Yerelde ?yilbasi ile hemen açılır.
+const xmasTest = location.hostname === 'localhost' && new URLSearchParams(location.search).has('yilbasi');
+function checkXmas() { const on = xmasTest || isXmas(); if (on !== DECOR.xmas) { DECOR.xmas = on; bump(); } }
+checkXmas();
+setInterval(checkXmas, 60_000);
 
 // ---------- Ortak çizim parçaları ----------
 function wallpaper(g, base, accent, motif) {
@@ -435,7 +442,7 @@ export function layout(sc) {
   const moved = DECOR.moved[sc.id] || {};
   const off = (id) => (id && moved[id]) || { dx: 0, dy: 0 };
   // follow: başka bir eşyayla birlikte kayar (oyun masasının minderleri)
-  const props = sc.props.map((p) => { const o = off(p.follow || p.id); return { ...p, dx: o.dx, dy: o.dy, sortY: p.y + o.dy, hit: p.hit && shift(p.hit, o.dx, o.dy) }; });
+  const props = [...sc.props, ...((DECOR.xmas && XMAS_PROPS[sc.id]) || [])].map((p) => { const o = off(p.follow || p.id); return { ...p, dx: o.dx, dy: o.dy, sortY: p.y + o.dy, hit: p.hit && shift(p.hit, o.dx, o.dy) }; });
   const items = Object.entries(DECOR.items[sc.id] || {}).map(([key, it]) => (CATALOG[it.type] ? { key, ...it, c: CATALOG[it.type] } : null)).filter(Boolean);
   const blocks = [...sc.blocks];
   props.forEach((p) => p.block && blocks.push(shift(p.block, p.dx, p.dy)));
@@ -462,7 +469,7 @@ export function layout(sc) {
 /** Işıklar: sahnenin kendi ışıkları (taşınan eşyayla birlikte kayar) + dekor ışıkları. */
 export function lightsOf(sc, info) {
   const lay = layout(sc), moved = DECOR.moved[sc.id] || {};
-  const out = sc.lights(info).filter(Boolean).map((l) => (l.prop && moved[l.prop] ? { ...l, x: l.x + moved[l.prop].dx, y: l.y + moved[l.prop].dy } : l));
+  const out = [...sc.lights(info), DECOR.xmas && XMAS_LIGHTS[sc.id]?.(info)].filter(Boolean).map((l) => (l.prop && moved[l.prop] ? { ...l, x: l.x + moved[l.prop].dx, y: l.y + moved[l.prop].dy } : l));
   lay.items.forEach((it) => it.c.light && out.push(it.c.light(it.x, it.y, info)));
   return out;
 }

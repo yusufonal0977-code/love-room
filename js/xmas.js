@@ -1,0 +1,105 @@
+// Yılbaşı süsleri: yılbaşından 1 hafta önce (25 Aralık) kendiliğinden gelir, 1 hafta sonra (7 Ocak gecesi) kendiliğinden kalkar.
+// Salonda ağaç ve hediyeler, her odada ışıklı çam dalı, salon kapısında çelenk, şöminede çoraplar, balkonda kar.
+// Veritabanına bir şey yazılmaz (yalnızca taşınan ağacın yeri); oda yerleşimine scenes.js → layout ekler.
+import { R, OUT } from './art.js';
+import { P, ramp, dith, floorShadow } from './pix.js';
+
+/** Cihazın yerel tarihine göre: 25 Aralık 00:00 - 7 Ocak 23:59 (her yıl). */
+export function isXmas(d = new Date()) {
+  const m = d.getMonth(), day = d.getDate();
+  return (m === 11 && day >= 25) || (m === 0 && day <= 7);
+}
+
+const GREEN = ramp('#2f8a4c'), RED = ramp('#d8403a'), GOLD = '#ffc93c', GOLD_D = '#c8901c', SNOW = '#fff6e8';
+const BULBS = ['#ff5d5d', '#ffd75a', '#6fc8ff', '#ff8fc0', '#8ff0a0'];
+/** Ampul: sırayla yanıp sönen 1 piksel. */
+const bulb = (g, x, y, i, t) => P(g, x, y, ((t * 1.6 + i * 0.37) % 1) < 0.72 ? BULBS[i % 5] : '#7a5a3a');
+
+// ---------- Ağaç (x orta, y zemin) ----------
+// Her satırın yarı genişliği: üç kat, aşağı doğru genişler, kat altlarında tırtıklı etek
+const ROWS = [];
+for (const [from, to, n] of [[0, 6, 11], [3, 10, 12], [6, 13, 13]]) for (let i = 0; i < n; i++) ROWS.push(Math.round(from + ((to - from) * i) / (n - 1)));
+const TREE_H = ROWS.length;
+function tree(g, x, y, t) {
+  floorShadow(g, x - 12, y, 24, 2, '#c98a55');
+  const top = y - 7 - TREE_H;
+  // Saksı ve gövde
+  R(g, x - 2, y - 9, 5, 4, OUT); R(g, x - 1, y - 9, 3, 4, '#7a4426');
+  R(g, x - 6, y - 6, 13, 7, OUT); R(g, x - 5, y - 5, 11, 5, RED.m); R(g, x - 5, y - 5, 11, 1, RED.h); R(g, x + 3, y - 4, 3, 4, RED.d); R(g, x - 1, y - 5, 2, 5, GOLD);
+  // Dallar: önce dış hat, sonra tonlar (ışık sol üstten)
+  ROWS.forEach((w, i) => R(g, x - w - 1, top + i, w * 2 + 3, 1, OUT));
+  R(g, x - 13, top + TREE_H, 27, 1, OUT);
+  ROWS.forEach((w, i) => {
+    const yy = top + i, next = ROWS[i + 1];
+    R(g, x - w, yy, w * 2 + 1, 1, GREEN.m);
+    R(g, x + Math.ceil(w * 0.35), yy, w - Math.ceil(w * 0.35) + 1, 1, GREEN.d);
+    if (w > 2) { R(g, x - w + 1, yy, Math.max(1, w >> 1), 1, i % 3 ? GREEN.m : GREEN.l); if (i % 3 === 0) P(g, x - w + 2, yy, GREEN.h); }
+    if (next !== undefined && next < w) { R(g, x - w, yy, w * 2 + 1, 1, GREEN.d2); dith(g, x - w, yy - 1, w * 2 + 1, 1, GREEN.d, 1); } // katın alt gölgesi
+  });
+  // Altın zincir: her katta sola eğik sarkan dizi
+  [[9, 4], [20, 7], [31, 10]].forEach(([r, w]) => { for (let i = -w; i <= w; i++) { const yy = top + r - Math.round((i / w) * 2) + (Math.abs(i) < w * 0.5 ? 1 : 0); P(g, x + i, yy, i & 1 ? GOLD : GOLD_D); } });
+  // Toplar (2x2, parlaması olan)
+  [[-2, 6, '#e0473f'], [3, 14, '#5b8def'], [-5, 17, '#ffc93c'], [0, 22, '#ff7aa3'], [6, 25, '#e0473f'], [-8, 28, '#5b8def'], [-2, 33, '#e0473f'], [8, 34, '#ffc93c'], [3, 29, '#c9a0ff']].forEach(([dx, dy, c]) => {
+    R(g, x + dx, top + dy, 3, 3, GREEN.d2); R(g, x + dx, top + dy, 2, 2, c); P(g, x + dx, top + dy, '#ffffff');
+  });
+  [[1, 3], [-3, 10], [4, 8], [-1, 15], [6, 20], [-6, 23], [2, 18], [-10, 34], [4, 34], [9, 30], [-4, 27]].forEach(([dx, dy], i) => bulb(g, x + dx, top + dy, i, t));
+  // Yıldız
+  const sy = top - 5, star = ['...#...', '...#...', '#######', '.#####.', '.##.##.', '#.....#'];
+  star.forEach((row, j) => [...row].forEach((c, i) => c === '#' && R(g, x - 4 + i, sy - 2 + j, 3, 3, OUT)));
+  star.forEach((row, j) => [...row].forEach((c, i) => c === '#' && P(g, x - 3 + i, sy - 1 + j, GOLD)));
+  P(g, x - 1, sy + 1, '#fff1a8'); P(g, x, sy + 1, '#fffbe0'); if ((t * 1.2 | 0) % 2) { P(g, x, sy, '#ffffff'); P(g, x + 1, sy + 2, '#fff1a8'); }
+}
+function gift(g, x, y, w, h, c, rib) {
+  const k = ramp(c), m = x + (w >> 1);
+  R(g, x, y, w, h, OUT); R(g, x + 1, y + 1, w - 2, h - 2, k.m); R(g, x + 1, y + 1, w - 2, 1, k.h); R(g, x + w - 2, y + 2, 1, h - 3, k.d);
+  R(g, m, y + 1, 1, h - 2, rib); P(g, m - 1, y, rib); P(g, m + 1, y, rib);
+}
+
+// ---------- Duvar süsleri ----------
+/** Sarkan çam dalı ve ampuller: x0'dan x1'e, her yay `span` piksel. */
+function garland(g, x0, x1, y, span, sag, t) {
+  let n = 0;
+  for (let x = x0; x < x1; x++) {
+    const p = ((x - x0) % span) / span, yy = y + Math.round(Math.sin(p * Math.PI) * sag);
+    P(g, x, yy - 1, GREEN.o); R(g, x, yy, 1, 2, x % 3 ? GREEN.m : GREEN.l); P(g, x, yy + 2, x & 1 ? GREEN.d2 : GREEN.o);
+  }
+  for (let x = x0 + 3; x < x1 - 1; x += 6) { const p = ((x - x0) % span) / span; bulb(g, x, y + 2 + Math.round(Math.sin(p * Math.PI) * sag), n++, t); }
+  for (let x = x0 + span; x < x1 - 3; x += span) bow(g, x, y);
+}
+function bow(g, x, y) {
+  R(g, x - 4, y - 1, 9, 4, OUT); R(g, x - 3, y, 3, 2, RED.m); R(g, x + 1, y, 3, 2, RED.m); P(g, x - 3, y, RED.h); P(g, x + 1, y, RED.h); R(g, x, y, 1, 2, GOLD);
+  R(g, x - 3, y + 3, 2, 2, RED.d); R(g, x + 2, y + 3, 2, 2, RED.d);
+}
+function wreath(g, x, y, t) {
+  for (let a = 0; a < 20; a++) { const r = (a / 20) * Math.PI * 2; R(g, Math.round(x + Math.cos(r) * 5) - 1, Math.round(y + Math.sin(r) * 5) - 1, 3, 3, OUT); }
+  for (let a = 0; a < 24; a++) { const r = (a / 24) * Math.PI * 2; R(g, Math.round(x + Math.cos(r) * 5), Math.round(y + Math.sin(r) * 5), 2, 1, a % 3 ? GREEN.m : GREEN.l); }
+  [0.6, 2.1, 3.5, 5.2].forEach((r, i) => bulb(g, Math.round(x + Math.cos(r) * 5), Math.round(y + Math.sin(r) * 5), i, t));
+  bow(g, x, y + 5);
+}
+function stocking(g, x, y, c) {
+  const k = ramp(c);
+  R(g, x - 1, y, 6, 8, OUT); R(g, x - 1, y + 6, 9, 5, OUT);
+  R(g, x, y + 3, 4, 5, k.m); R(g, x, y + 7, 7, 3, k.m); R(g, x, y + 3, 1, 6, k.l); R(g, x + 5, y + 8, 2, 2, SNOW); R(g, x, y + 9, 5, 1, k.d);
+  R(g, x - 1, y + 1, 6, 2, SNOW); P(g, x + 4, y + 2, '#d8c8b0');
+}
+function snow(g, t) {
+  for (let i = 0; i < 46; i++) {
+    const sp = 7 + (i * 7) % 9, y = (i * 37 + t * sp) % 72, x = (i * 53 + Math.sin(t * 0.7 + i) * 3 + 192) % 192;
+    R(g, Math.round(x), Math.round(y), i % 4 ? 1 : 2, i % 4 ? 1 : 2, i % 3 ? '#ffffff' : '#d4e4f4');
+  }
+}
+
+const wall = (draw) => ({ id: 'xwall', y: -2000, draw: (g, { t }) => draw(g, t) });
+/** Oda → yılbaşında eklenen eşyalar (scenes.js'teki props biçiminde). */
+export const XMAS_PROPS = {
+  salon: [
+    wall((g, t) => { garland(g, 0, 192, 2, 32, 4, t); wreath(g, 171, 26, t); }),
+    { id: 'xtree', movable: true, y: 78, hit: [2, 26, 32, 54], block: [8, 70, 20, 8], draw(g, { t }) { tree(g, 18, 78, t); gift(g, 2, 71, 8, 8, '#ff7aa3', GOLD); gift(g, 8, 74, 10, 7, '#5b8def', '#fff6e8'); } },
+  ],
+  somine: [wall((g, t) => { garland(g, 0, 192, 2, 32, 4, t); stocking(g, 74, 29, '#d8403a'); stocking(g, 110, 29, '#3f8f5a'); })],
+  hobi: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t))],
+  yatak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t))],
+  mutfak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t))],
+  balkon: [wall((g, t) => snow(g, t))],
+};
+export const XMAS_LIGHTS = { salon: ({ t }) => ({ x: 18, y: 54, r: 34 + Math.sin(t * 2), a: 0.7, color: '255,210,130', prop: 'xtree' }) };
