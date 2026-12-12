@@ -1,32 +1,21 @@
-// Link gönderme: telefonda doğrudan telefonun uygulama seçme menüsü açılır (WhatsApp, Instagram, mesajlar…),
-// bilgisayarda küçük bir pencereden uygulama seçilir. Davet linki, vitrin linki ve "uygulamayı paylaş" bunu kullanır.
+// Link gönderme: her cihazda aynı küçük pencere, yalnızca WhatsApp, Instagram ve kopyalama (kullanıcı isteği).
+// Davet linki, vitrin linki ve "uygulamayı paylaş" bunu kullanır.
 import { h, icon, openSheet, closeSheet, toast } from '../ui.js';
 import { t } from '../i18n.js';
 
-const phone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 export async function copyText(s) { try { await navigator.clipboard.writeText(s); return true; } catch { return false; } }
+const outside = (u) => { if (window.LoveRoomApp || !window.open(u, '_blank')) location.href = u; }; // uygulama dış adresi kendi uygulamasında açar
 
-/** text: linkin önündeki cümle. Dönüş: 'share' | 'copy' | 'sheet' | null (vazgeçildi). */
-export async function sendLink({ text, url, copied = 'Link kopyalandı' }) {
-  const full = `${text} ${url}`, app = window.LoveRoomApp;
-  try {
-    if (app?.shareText) { if (app.shareText(full)) return 'share'; }
-    else if (app?.shareImage) { // 2.2.1'den eski uygulama yalnızca görsel paylaşabiliyor: kapak görseli + link yazısı
-      const blob = await (await fetch('assets/og-image.png')).blob();
-      const img = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(blob); });
-      if (app.shareImage(img, full, 'getloveroom.png')) return 'share';
-    } else if (phone() && navigator.share) { await navigator.share({ title: 'Get Love Room', text, url }); return 'share'; }
-  } catch (e) { if (e?.name === 'AbortError') return null; }
-  if (app || phone()) { toast(t(await copyText(full) ? copied : 'Kopyalanamadı. Linke basılı tutup kopyala.')); return 'copy'; }
-  // Bilgisayar
-  const b = openSheet({ title: 'Nereden gönderelim?', iconName: 'send' });
-  const go = (ic, name, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener', html: `${icon(ic)} ${name}`, onclick: () => closeSheet() });
-  const e = encodeURIComponent;
-  b.append(h('div', { class: 'linkbox' }, url), h('div', { class: 'row wrap sendrow' },
-    go('chat', 'WhatsApp', `https://wa.me/?text=${e(full)}`),
-    go('send', 'Telegram', `https://t.me/share/url?url=${e(url)}&text=${e(text)}`),
-    go('user', t('E-posta'), `mailto:?subject=${e('Get Love Room')}&body=${e(full)}`),
-    navigator.share ? h('button', { html: `${icon('share')} ${t('Diğer uygulamalar')}`, onclick: () => navigator.share({ title: 'Get Love Room', text, url }).then(closeSheet).catch(() => {}) }) : null,
-    h('button', { class: 'primary', html: `${icon('copy')} ${t('Linki kopyala')}`, onclick: async () => { if (await copyText(url)) { closeSheet(); toast(t(copied)); } else toast(t('Kopyalanamadı. Linke basılı tutup kopyala.')); } })));
-  return 'sheet';
+/** text: linkin önündeki cümle. Dönüş: 'share' | 'copy' | null (vazgeçildi). */
+export function sendLink({ text, url, copied = 'Link kopyalandı' }) {
+  const full = `${text} ${url}`, fail = () => toast(t('Kopyalanamadı. Linke basılı tutup kopyala.'));
+  return new Promise((done) => {
+    const b = openSheet({ title: 'Nereden gönderelim?', iconName: 'send', onClose: () => done(null) });
+    const btn = (ic, name, cls, fn) => h('button', { class: cls, html: `${icon(ic)} ${name}`, onclick: fn });
+    b.append(h('div', { class: 'linkbox' }, url), h('div', { class: 'row wrap sendrow' },
+      btn('chat', 'WhatsApp', '', () => { done('share'); closeSheet(); outside(`https://wa.me/?text=${encodeURIComponent(full)}`); }),
+      // Instagram hazır mesaj kabul etmez: yazı kopyalanır, mesaj kutusu açılır
+      btn('cam', 'Instagram', '', async () => { if (!await copyText(full)) return fail(); done('share'); closeSheet(); toast(t('Kopyalandı: Instagram\'da mesaja yapıştır')); outside('https://www.instagram.com/direct/inbox/'); }),
+      btn('copy', t('Linki kopyala'), 'primary', async () => { if (!await copyText(url)) return fail(); done('copy'); closeSheet(); toast(t(copied)); })));
+  });
 }

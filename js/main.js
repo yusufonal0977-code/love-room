@@ -628,7 +628,7 @@ async function enterWorld(rid, fresh = false) {
     const link = inApp() ? PLAY_URL : 'https://getloveroom.com';
     const text = t('Uzaktaki sevgilinle ortak bir piksel ev: birlikte film izleyin, müzik dinleyin, oyun oynayın. Ücretsiz:');
     track('app_share');
-    await sendLink({ text, url: link, copied: 'Paylaşım metni kopyalandı' });
+    await sendLink({ text, url: link });
   };
   // Bizi değerlendir (test raporu): yıldız kartı açılır, oradan Google Play yorum sayfasına gidilir
   $('rateBtn').onclick = () => { $('menu').hidden = true; ctx.rate.go(); };
