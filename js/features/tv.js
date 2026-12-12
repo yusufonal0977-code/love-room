@@ -19,6 +19,7 @@ import { t } from '../i18n.js';
 import { liveOverlay } from '../screenshare.js';
 import { applyOrient, flipOrient } from '../orient.js';
 import { createRemote } from './remote.js';
+import { bodyOf } from '../art.js';
 
 const TV_RECT = [73, 13, 46, 26]; // salondaki ekran (sahne pikseli)
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -217,7 +218,7 @@ export function createTV(ctx) {
     info: () => ({ on: !!(state || screenStream), title: cTitle.textContent, playing: localShare?.v ? !localShare.v.paused : !!state?.playing,
       canSeek: !!localShare?.v || (!screenStream && !!syncable()), canSync: !screenStream && !!syncable(),
       canVol: (screenStream && screenStream !== ctx.call.screenStream) || (!screenStream && !!syncable()), vol: userVol, muted, theater, full,
-      mic: ctx.call.micOn, headset: ctx.call.headset, sharing: sharingMe(), canScreen: ctx.call.canShareScreen }),
+      boy: bodyOf(ctx.myLook()) === 'm', mic: ctx.call.micOn, headset: ctx.call.headset, sharing: sharingMe(), canScreen: ctx.call.canShareScreen }),
     power: () => { if (sharingMe()) endShare(); if (state) set(live.ref('tv'), null); else if (cinema) setCinema(false); },
     play: () => togglePlay(), seek: (d) => seekBy(d), sync: () => { applyState(true); toast('Eşitlendi'); },
     volume: (d) => { muted = false; userVol = Math.max(0, Math.min(100, userVol + d)); localStorage.setItem('lr.tvVol', userVol); },
@@ -249,10 +250,20 @@ export function createTV(ctx) {
   const camOn = h('button', { class: 'thcamon', html: `${icon('cam')} ${t('Kameramı aç')}`, onclick: () => ctx.toggleCam?.() });
   const thChat = h('div', { class: 'thchat' });
   const thSide = h('aside', { class: 'thside', hidden: true }, h('div', { class: 'thcams' }, tilePa, tileMe), camOn, thChat);
+  // Yan panel yokken (odada izle, sadece film) kameralar filmin sağ üst köşesinde yüzer; dokununca büyür
+  const camFloat = h('div', { class: 'camfloat', hidden: true, onclick: (e) => { if (e.target.closest('.thcam')) camFloat.classList.toggle('big'); } });
+  function placeCams() {
+    const fl = cinema && (!theater || full);
+    camFloat.hidden = !fl;
+    document.body.classList.toggle('camsfloat', fl);
+    if (fl) camFloat.append(tilePa, tileMe, camOn);
+    else { thSide.querySelector('.thcams').append(tilePa, tileMe); thChat.before(camOn); }
+    if (cinema) syncCams();
+  }
   const thBack = h('div', { class: 'thback', hidden: true });
   // Arka perde TV katmanının içinde: #world sabit konumlu olduğundan kendi katman sırası var
   document.getElementById('tvLayer').prepend(thBack);
-  document.body.append(thSide);
+  document.body.append(thSide, camFloat);
   const wantTheater = () => localStorage.getItem('lr.tvTheater') !== '0';
   function syncCams() {
     const s = ctx.camStreams?.() || {};
@@ -261,6 +272,7 @@ export function createTV(ctx) {
     tileMe.classList.toggle('off', !s.me); tilePa.classList.toggle('off', !s.partner);
     nameMe.textContent = ctx.myName(); namePa.textContent = ctx.partnerOnline() ? ctx.partnerName() : t('{name} evde değil', { name: ctx.partnerName() });
     camOn.hidden = !!s.me;
+    for (const v of [camMe, camPa]) if (v.srcObject && v.paused) v.play().catch(() => {}); // taşınan video durur
   }
   function setTheater(on, remember = true) {
     if (on && !state && !screenStream) on = false;
@@ -274,7 +286,7 @@ export function createTV(ctx) {
     thBtn.classList.toggle('on', on);
     const cp = document.getElementById('chatPanel');
     if (cp) { if (on) { thChat.append(cp); ctx.chat?.toggle(true); } else { document.body.append(cp); ctx.chat?.toggle(false); } }
-    if (on) syncCams();
+    placeCams();
   }
 
   join.onclick = () => { join.hidden = true; applyState(true); if (state?.kind === 'yt') yt?.playVideo(); else if (state?.kind === 'file') file.play().catch(() => {}); };
@@ -290,12 +302,14 @@ export function createTV(ctx) {
     if (on && game.me.scene !== 'salon') { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 300); }
     else if (on && game.me.seat < 0) { game.goto('salon', 96, 92); setTimeout(() => game.sit('sofa'), 100); }
     if (on && (wantTheater() || nativeOn)) setTheater(true, false);
+    placeCams();
     updateBar();
   }
   function setFull(on) {
     full = on;
     box.classList.toggle('full', on);
     document.body.classList.toggle('tvfull', on);
+    placeCams();
     if (on) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -546,7 +560,8 @@ export function createTV(ctx) {
     ctx.screenAudio.volume = (vol / 100) * liveBar.volume();
     box.classList.toggle('away', !inSalon && !full);
     box.classList.toggle('incinema', cinema);
-    if (theater) { if (!(++camTick % 30)) syncCams(); return; }
+    if (cinema && !(++camTick % 30)) syncCams();
+    if (theater) return;
     if (full || !inSalon) return;
     const r = game.canvas.getBoundingClientRect();
     const [x, y, w, hh] = TV_RECT;

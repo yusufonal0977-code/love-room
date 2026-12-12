@@ -8,7 +8,7 @@ import { h } from '../ui.js';
 import { t, locale } from '../i18n.js';
 import { orientKnown } from '../orient.js';
 import { DECOR, DEFAULT_STATE, SCENES, layout } from '../scenes.js';
-import { R, OUT, PANTS, SHIRT, characterSprites } from '../art.js';
+import { R, OUT, PANTS, SHIRT, bodyOf, characterSprites } from '../art.js';
 import { PARQUETS } from '../salon-pix.js';
 import { XMAS_PROPS } from '../xmas.js';
 import { track } from './metrics.js';
@@ -83,13 +83,14 @@ function match(g, time, looks) {
 }
 
 /** Elde sallanan kedi kulaklı kumanda. */
-function remotePic(g, time) {
+function remotePic(g, time, boy) {
+  const [rm, rd, re, rn] = boy ? ['#8fc4ff', '#4f87d6', '#d6e9ff', '#2f62b0'] : ['#ff9db5', '#d9688a', '#ffd1dc', '#c9436b'];
   const x = 124, y = 22 + Math.round(Math.sin(time * 2.5) * 2), on = ((time * 1.5) | 0) % 2;
-  R(g, x + 2, y - 5, 5, 6, OUT); R(g, x + 21, y - 5, 5, 6, OUT); R(g, x + 3, y - 3, 3, 4, '#ffd1dc'); R(g, x + 22, y - 3, 3, 4, '#ffd1dc');
-  R(g, x - 1, y, 30, 62, OUT); R(g, x, y + 1, 28, 60, '#ff9db5'); R(g, x, y + 57, 28, 4, '#d9688a');
-  R(g, x + 8, y + 5, 2, on ? 3 : 1, OUT); R(g, x + 18, y + 5, 2, on ? 3 : 1, OUT); R(g, x + 13, y + 8, 2, 1, '#c9436b');
+  R(g, x + 2, y - 5, 5, 6, OUT); R(g, x + 21, y - 5, 5, 6, OUT); R(g, x + 3, y - 3, 3, 4, re); R(g, x + 22, y - 3, 3, 4, re);
+  R(g, x - 1, y, 30, 62, OUT); R(g, x, y + 1, 28, 60, rm); R(g, x, y + 57, 28, 4, rd);
+  R(g, x + 8, y + 5, 2, on ? 3 : 1, OUT); R(g, x + 18, y + 5, 2, on ? 3 : 1, OUT); R(g, x + 13, y + 8, 2, 1, rn);
   R(g, x + 3, y + 12, 22, 7, '#23352c'); for (let i = 0; i < 6; i++) R(g, x + 5 + i * 3, y + 14, 2, 3, i < 3 + on * 2 ? '#a8f0b8' : '#3c5a49');
-  R(g, x + 10, y + 22, 8, 20, '#d9688a'); R(g, x + 4, y + 28, 20, 8, '#d9688a'); R(g, x + 11, y + 29, 6, 6, OUT);
+  R(g, x + 10, y + 22, 8, 20, rd); R(g, x + 4, y + 28, 20, 8, rd); R(g, x + 11, y + 29, 6, 6, OUT);
   for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) R(g, x + 3 + i * 6, y + 45 + r * 6, 4, 4, r === 1 && i === on ? '#fcdf4b' : OUT);
 }
 
@@ -109,7 +110,7 @@ const NEWS = [
   { id: 'kumanda', title: 'TV\'nin kumandası geldi',
     was: 'Ses, sarma ve yansıtma ayrı ayrı yerlerdeydi.', now: 'Hepsi kedi kulaklı kumandada: sesi ayarla, 10 saniye sar, link aç, yansıt. Sinemada ve alttaki yansıtma düğmesinde.',
     cta: 'Kumandayı aç', run: (c) => { c.game.goto('salon', 96, 92); c.tv.remote(true); },
-    pic: (g, s) => { room(g, 'salon', s, [12, 0]); remotePic(g, s); } },
+    pic: (g, s, l) => { room(g, 'salon', s, [12, 0]); remotePic(g, s, bodyOf(l[0]) === 'm'); } },
   { id: 'egim', when: () => orientKnown.ok, title: 'Ekran telefonuna uyuyor', // yalnızca uygulamada ve eğim okunabiliyorsa
     was: 'Uygulama hep yatay açılıyordu.', now: 'Telefonu nasıl tutuyorsan öyle açılır. Hep dikey ya da hep yatay istersen menüdeki "Ekran yönü"nden seç.',
     pic: (g, s) => phone(g, s) },

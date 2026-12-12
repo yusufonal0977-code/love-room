@@ -1,4 +1,4 @@
-// TV kumandası: kedi kulaklı, odanın üstünde duran küçük pencere. Sinemada ve alt çubuktaki yansıtma düğmesiyle açılır.
+// TV kumandası: kedi kulaklı (kızda pembe, erkekte mavi), odanın üstünde duran küçük pencere. Sinemada ve alt çubuktaki yansıtma düğmesiyle açılır.
 // Ses düzeyi yalnızca bu cihazı etkiler; oynat, sar ve kapat ikinizde birden olur. Komutları tv.js verir (api).
 import { h, icon } from '../ui.js';
 import { t } from '../i18n.js';
@@ -38,6 +38,7 @@ export function createRemote(api) {
     if (el.hidden) return;
     const s = api.info();
     el.classList.toggle('off', !s.on);
+    el.classList.toggle('boy', !!s.boy); // kız karakterde pembe, erkek karakterde mavi
     lcdT.textContent = s.on ? s.title || 'TV' : t('TV kapalı');
     lcdS.textContent = !s.on ? t('Link aç ya da yansıt') : !s.canVol ? '' : s.muted ? t('Sessiz') : t('Ses');
     bars.hidden = !s.on || !s.canVol;
