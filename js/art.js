@@ -79,7 +79,7 @@ const HIJAB = {
   },
 };
 const SCARF = ['#3d3a5c', '#8b5e83', '#c58f6a', '#e8d3b0', '#c4566c', '#f1ece4']; // HAIR sırasıyla eşleşir
-const hijabOn = (look) => lang === 'ar' && bodyOf(look) === 'f';
+export const hijabOn = (look) => lang === 'ar' && bodyOf(look) === 'f';
 
 /** Kayıtlı bedeni yoksa eski profiller için tahmin: kız saçı ya da kız kıyafeti → kız. */
 export function bodyOf(look) {

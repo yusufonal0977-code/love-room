@@ -1,5 +1,5 @@
 // Yılbaşı süsleri: yılbaşından 1 hafta önce (25 Aralık) kendiliğinden gelir, 1 hafta sonra (7 Ocak gecesi) kendiliğinden kalkar.
-// Salonda ağaç ve hediyeler, her odada ışıklı çam dalı, salon kapısında çelenk, şöminede çoraplar, balkonda kar.
+// Salonda ağaç ve hediyeler, her odada ışıklı çam dalı, salon kapısında çelenk, şöminede çoraplar, her odada hediyeler, balkonda kar ve gökyüzünden geçen kızak.
 // Veritabanına bir şey yazılmaz (yalnızca taşınan ağacın yeri); oda yerleşimine scenes.js → layout ekler.
 import { R, OUT } from './art.js';
 import { P, ramp, dith, floorShadow } from './pix.js';
@@ -89,17 +89,96 @@ function snow(g, t) {
   }
 }
 
+// ---------- Hediye yığını (x sol, y zemin) ----------
+const WRAPS = [['#d8403a', GOLD, '#3f8f5a', SNOW, '#8f6ad8', GOLD], ['#5b8def', SNOW, '#ff7aa3', GOLD, '#3f8f5a', '#ff5d5d'], ['#3f8f5a', GOLD, '#5b8def', SNOW, '#d8403a', SNOW]];
+function pile(g, x, y, v) {
+  const [a, ar, b, br, d, dr] = WRAPS[v % 3];
+  R(g, x + 1, y, 21, 2, 'rgba(30,15,5,0.3)');
+  gift(g, x + 1, y - 11, 13, 11, a, ar); // büyük kutu ve fiyongu
+  R(g, x + 4, y - 14, 3, 3, OUT); R(g, x + 8, y - 14, 3, 3, OUT); P(g, x + 5, y - 13, ar); P(g, x + 9, y - 13, ar); P(g, x + 7, y - 12, ar);
+  gift(g, x + 13, y - 8, 9, 8, b, br);
+  gift(g, x + 8, y - 5, 8, 6, d, dr);
+}
+/** Odaya hediye yığını: taşınabilir, yolu kapatmaz. */
+const gifts = (x, y, v) => ({ id: 'xgift', movable: true, y, hit: [x, y - 14, 22, 15], draw: (g) => pile(g, x, y, v) });
+
+// ---------- Noel Baba'nın kızağı (balkon gökyüzü) ----------
+const DEER = ['.......a.a.', '........aa.', '.......dddn', '.......dd..', '.ddddddde..', 'wdddddde...'];
+const LEGS = [['.d.d..d.d..', 'd..d..d..d.'], ['..dd...dd..', '..d.d..d.d.']]; // dörtnala iki kare
+const SLEIGH = [
+  '........rrr.........', '.......rrrrr........', '..bb..w.wwwww.......', '.bbbb..ssks.........', 'bbBbbb.wwwws........', 'bbbbbbrwwwwr........', 'bbbbbbrrwwrrs.......',
+  'GbbbbbrrrrrrrG....G.', 'RGbbbbkkkkkkGR....GR', 'RRGGGGGGGGGGRRRRRRRR', 'RRRRRRRRRRRRRRRRRRR.', '.RRRRRRRRRRRRRRRRR..', '..G..G.....G..G...G.', 'GGGGGGGGGGGGGGGGGGG.'];
+const S_COL = { a: '#f0dcb4', d: '#b0703f', e: '#8a5230', n: '#ff4a3d', w: '#fff6e8', r: '#e0473f', s: '#f2c09a', k: '#26160f', b: '#9a6a3c', B: '#c08a52', G: '#ffc93c', R: '#b8302c' };
+let sleds = null;
+function sled(f) {
+  if (!sleds) sleds = LEGS.map((_, k) => {
+    const px = new Map(), put = (rows, x, y) => rows.forEach((row, j) => [...row].forEach((c, i) => c !== '.' && px.set(`${x + i},${y + j}`, S_COL[c])));
+    for (let i = 20; i < 62; i++) px.set(`${i},${11 - Math.round((i - 20) / 20)}`, '#ffc93c'); // dizgin
+    put(SLEIGH, 1, 5);
+    for (let i = 0; i < 3; i++) { const rows = [...DEER, ...LEGS[(k + i) % 2]]; put(i < 2 ? rows.map((q) => q.replace('n', 'e')) : rows, 25 + i * 14, 6 - i - ((k + i) % 2)); } // öndekinin burnu kırmızı
+    const c = document.createElement('canvas'); c.width = 66; c.height = 20;
+    const g = c.getContext('2d');
+    for (const q of px.keys()) { const [x, y] = q.split(',').map(Number); R(g, x - 1, y, 3, 1, OUT); R(g, x, y - 1, 1, 3, OUT); }
+    px.forEach((col, q) => { const [x, y] = q.split(',').map(Number); P(g, x, y, col); });
+    return c;
+  });
+  return sleds[f];
+}
+const EVERY = 40, CROSS = 15; // saniye: geçiş sıklığı ve süresi
+/** Kızağın gökyüzündeki yeri; gökyüzünde değilse null. Saate bağlıdır: ikisi de aynı anda görür. */
+function sledAt(sec) {
+  const q = (sec % EVERY) / CROSS;
+  return q < 1 ? { x: Math.round(-70 + q * 270), y: Math.round(28 - Math.sin(q * Math.PI) * 13 + Math.sin(sec * 2.4)) } : null;
+}
+export function drawSled(g, x, y, t) {
+  for (let i = 0; i < 16; i++) { const k = (t * 0.9 + i / 16) % 1; R(g, Math.round(x - k * 34), Math.round(y + 14 + Math.sin(i * 2.7) * 4 + k * 5), k < 0.35 ? 2 : 1, k < 0.35 ? 2 : 1, i % 3 ? '#ffe9a0' : '#ffffff'); } // yıldız tozu
+  g.drawImage(sled((t * 5 | 0) % 2), x, y);
+}
+
+// ---------- Karakter şapkası ----------
+const hats = new WeakMap(); // karakter karesi → şapka (her kare bir kez ölçülür)
+/** Karakter karesinin başına oturan kırmızı şapka: başın genişliği resimden ölçülür, ucu flop yönüne (1 sağ, -1 sol) düşer. */
+function hatOf(img, flop) {
+  let o = hats.get(img);
+  if (o?.[flop]) return o[flop];
+  const iw = img.width, d = img.getContext('2d').getImageData(0, 0, iw, 9).data, on = (x, y) => d[(y * iw + x) * 4 + 3] > 0;
+  let top = 0, x0 = 0, x1 = iw - 1;
+  while (top < 4 && ![...Array(iw).keys()].some((x) => on(x, top))) top++;
+  while (x0 < x1 && !on(x0, top + 3)) x0++;
+  while (x1 > x0 && !on(x1, top + 3)) x1--;
+  const w = x1 - x0 + 1, half = (w >> 1) - 1, cx = 5 + (w >> 1), N = 9, H = N + 5;
+  const c = document.createElement('canvas'); c.width = w + 11; c.height = H;
+  const g = c.getContext('2d'), k = RED, cone = [];
+  for (let i = 0; i < N; i++) { const q = i / (N - 1), hw = Math.max(1, Math.round(half * (1 - q ** 1.15))); cone.push([cx - hw + Math.round(flop * q * q * (half - 1)), H - 5 - i, hw * 2]); }
+  const tip = cone[N - 1], tx = tip[0] + (flop > 0 ? 2 : -3), ty = tip[1];
+  cone.forEach(([x, y, n]) => R(g, x - 1, y - 1, n + 2, 3, OUT)); // dış hat
+  R(g, tx - 1, ty, 5, 3, OUT); R(g, tx, ty - 1, 3, 5, OUT);
+  cone.forEach(([x, y, n]) => { R(g, x, y, n, 1, k.m); R(g, x, y, Math.max(1, n >> 2), 1, k.h); R(g, x + n - Math.max(1, n >> 2), y, Math.max(1, n >> 2), 1, k.d); });
+  R(g, tx, ty, 3, 3, SNOW); R(g, tx + 2, ty + 2, 1, 1, '#d8c8b0'); // ponpon
+  R(g, 5, H - 4, w, 4, OUT); R(g, 4, H - 3, w + 2, 2, OUT); R(g, 5, H - 3, w, 2, SNOW); R(g, 6, H - 2, w - 2, 1, '#ead9c0'); R(g, 6, H - 3, w >> 1, 1, '#ffffff'); // kürk
+  hats.set(img, o = { ...o, [flop]: { c, dx: x0 - 5, dy: top + 4 - H, up: H - 4 - top } });
+  return o[flop];
+}
+/** Karakteri (x, y) konumuna çizilen karenin üstüne şapka koyar; şapkanın başın üstünde kapladığı yüksekliği döndürür. */
+export function drawHat(g, img, x, y, flop = 1) { const o = hatOf(img, flop); g.drawImage(o.c, x + o.dx, y + o.dy); return o.up; }
+
+/** Şapkanın başın üstünde kapladığı yükseklik (etiket ve balonlar bunun üstüne konur). */
+export const hatUp = (img) => hatOf(img, 1).up;
+
 const wall = (draw) => ({ id: 'xwall', y: -2000, draw: (g, { t }) => draw(g, t) });
 /** Oda → yılbaşında eklenen eşyalar (scenes.js'teki props biçiminde). */
 export const XMAS_PROPS = {
   salon: [
     wall((g, t) => { garland(g, 0, 192, 2, 32, 4, t); wreath(g, 171, 26, t); }),
     { id: 'xtree', movable: true, y: 78, hit: [2, 26, 32, 54], block: [8, 70, 20, 8], draw(g, { t }) { tree(g, 18, 78, t); gift(g, 2, 71, 8, 8, '#ff7aa3', GOLD); gift(g, 8, 74, 10, 7, '#5b8def', '#fff6e8'); } },
+    gifts(38, 60, 0),
   ],
-  somine: [wall((g, t) => { garland(g, 0, 192, 2, 32, 4, t); stocking(g, 74, 29, '#d8403a'); stocking(g, 110, 29, '#3f8f5a'); })],
-  hobi: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t))],
-  yatak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t))],
-  mutfak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t))],
-  balkon: [wall((g, t) => snow(g, t))],
+  somine: [wall((g, t) => { garland(g, 0, 192, 2, 32, 4, t); stocking(g, 74, 29, '#d8403a'); stocking(g, 110, 29, '#3f8f5a'); }), gifts(123, 68, 1)],
+  hobi: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t)), gifts(38, 68, 2)],
+  yatak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t)), gifts(38, 82, 1)],
+  mutfak: [wall((g, t) => garland(g, 0, 192, 2, 32, 4, t)), gifts(8, 72, 0)],
+  balkon: [wall((g, t) => { const s = sledAt(Date.now() / 1000); if (s) drawSled(g, s.x, s.y, t); snow(g, t); }), gifts(40, 86, 2)],
 };
-export const XMAS_LIGHTS = { salon: ({ t }) => ({ x: 18, y: 54, r: 34 + Math.sin(t * 2), a: 0.7, color: '255,210,130', prop: 'xtree' }) };
+export const XMAS_LIGHTS = { salon: ({ t }) => ({ x: 18, y: 54, r: 34 + Math.sin(t * 2), a: 0.7, color: '255,210,130', prop: 'xtree' }),
+  balkon: () => { const s = sledAt(Date.now() / 1000); return s && { x: s.x + 34, y: s.y + 9, r: 40, a: 0.85, color: '255,220,150' }; }, // kızak gece de görünsün
+};

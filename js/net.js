@@ -110,7 +110,11 @@ export function joinLive(rid, uid, h) {
     /** Rozet sayaçları */
     stat: (key, n = 1) => update(ref(db, `${base}/stats`), { [key]: increment(n) }),
     watchProfile(otherUid, cb) {
-      unsub.push(onValue(ref(db, `users/${otherUid}`), (s) => cb(s.val())));
+      // Partner odaya yazıldıktan hemen sonra profili henüz odaya bağlı olmaz ve okuma reddedilir: dinleme düşer, bağlanana dek yeniden kurulur
+      let tries = 0, timer = 0;
+      const listen = () => unsub.push(onValue(ref(db, `users/${otherUid}`), (s) => { tries = 0; cb(s.val()); }, () => { timer = setTimeout(listen, Math.min(15_000, 700 * 1.5 ** tries++)); }));
+      unsub.push(() => clearTimeout(timer));
+      listen();
     },
     leave() {
       unsub.forEach((u) => u());

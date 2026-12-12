@@ -1,7 +1,8 @@
 // Oyun motoru: sahne çizimi, yürüme + yol bulma, kapılar, oturma, etkileşim, ışık, partner gösterimi,
 // tam ekran kamera, sarılma/öpücük animasyonları ve eşya taşıma (dekor) modu.
-import { R, characterSprites, petSprites, drawPetAcc, SUN_BADGE, MOON_BADGE, HEART, HEART_BIG, SPARK } from './art.js';
+import { R, characterSprites, hijabOn, petSprites, drawPetAcc, SUN_BADGE, MOON_BADGE, HEART, HEART_BIG, SPARK } from './art.js';
 import { t } from './i18n.js';
+import { drawHat, hatUp } from './xmas.js';
 import { DECOR, SCENES, W, H, WALL, bump, layout, lightsOf } from './scenes.js';
 
 const CELL = 4, GW = Math.ceil(W / CELL), GH = Math.ceil(H / CELL);
@@ -459,7 +460,8 @@ export function createGame(opts) {
   // Çizim sırası: kanepede sırtı dönük oturan koltuğun arkasında, öne bakarak oturan koltuğun önünde kalır;
   // yatakta uzanan yorganın altında kalır
   const sortY = (p) => { const s = seatOf(p); return !s ? p.y : s.pose === 'back' ? p.y - 6 : s.pose === 'lie' ? p.y - 30 : p.y + 12; };
-  function headY(p) { return p.y - personImg(p).height + seatPad(p); }
+  const hatted = (p) => DECOR.xmas && !hijabOn(p.look);
+  function headY(p) { const im = personImg(p); return p.y - im.height + seatPad(p) - (hatted(p) ? hatUp(im) : 0); }
   /** Piksel taç: başın üstüne oturur (cx ortası, top başın üst kenarı). */
   function drawCrown(cx, top) {
     const G = '#fcdf4b', D = '#c9962a';
@@ -476,6 +478,9 @@ export function createGame(opts) {
     const x = Math.round(px) - (img.width >> 1), y = Math.round(py) - img.height + seatPad(p) - Math.round(at?.lift || 0) - bob;
     if (p.seat < 0) R(ctx, px - 5, py - 1, 10, 2, 'rgba(30,15,5,0.3)');
     ctx.drawImage(img, x, y);
+    // Yılbaşı şapkası: ucu yüzün tersine düşer; rozet, taç ve balonlar şapkanın üstüne çıkar
+    const face = at?.face || (p.seat >= 0 ? '' : p.dir);
+    const top = y - (hatted(p) ? drawHat(ctx, img, x, y, face === 'right' ? -1 : 1) : 0);
     if (seatOf(p)?.pose === 'lie') { // uyuyor: başın üstünde yükselen z'ler
       const k = performance.now() / 1000;
       for (let i = 0; i < 3; i++) {
@@ -486,10 +491,10 @@ export function createGame(opts) {
       return;
     }
     if (!at?.pose) {
-      if (opts.hasCrown?.(p === me ? 'me' : 'partner')) drawCrown(Math.round(px), y); // kasanın lideri: rozet yerine taç
+      if (opts.hasCrown?.(p === me ? 'me' : 'partner')) drawCrown(Math.round(px), top); // kasanın lideri: rozet yerine taç
       else {
         const badge = p.side === 'moon' ? MOON_BADGE : SUN_BADGE;
-        ctx.drawImage(badge, Math.round(px - badge.width / 2), y - badge.height - 1);
+        ctx.drawImage(badge, Math.round(px - badge.width / 2), top - badge.height - 1);
       }
       // Uykusu geldiyse başının solunda Zz balonu
       if (opts.sleepyOf?.(p === me ? 'me' : 'partner')) {

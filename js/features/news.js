@@ -8,9 +8,9 @@ import { h } from '../ui.js';
 import { t, locale } from '../i18n.js';
 import { orientKnown } from '../orient.js';
 import { DECOR, DEFAULT_STATE, SCENES, layout } from '../scenes.js';
-import { R, OUT, PANTS, SHIRT, bodyOf, characterSprites } from '../art.js';
+import { R, OUT, PANTS, SHIRT, bodyOf, characterSprites, hijabOn } from '../art.js';
 import { PARQUETS } from '../salon-pix.js';
-import { XMAS_PROPS } from '../xmas.js';
+import { XMAS_PROPS, drawHat } from '../xmas.js';
 import { track } from './metrics.js';
 
 // ---------- Planlı etkinlikler ----------
@@ -19,8 +19,8 @@ import { track } from './metrics.js';
 const DAY = 864e5, SOON = 14;
 const EVENTS = [
   { id: 'yilbasi', from: [12, 25], to: [1, 7],
-    soon: { title: 'Yılbaşı süsleri geliyor', now: 'Salona ışıklı bir ağaç, odalara süsler gelecek, balkona kar yağacak. Hepsi kendiliğinden açılıp kapanacak.', pic: (g, s) => room(g, 'salon', s, [0, 0], null, XMAS_PROPS.salon) },
-    live: { title: 'Eviniz yılbaşına hazır', now: 'Salonda ışıklı bir ağaç, odalarda süsler, balkonda kar var.', cta: 'Ağaca git', pic: (g, s) => room(g, 'salon', s, [0, 0]), run: (c) => c.game.goto('salon', 44, 88) } },
+    soon: { title: 'Yılbaşı süsleri geliyor', now: 'Işıklı bir ağaç, odalarda hediyeler, ikinize de yılbaşı şapkası. Balkonda kar yağarken gökyüzünden Noel Baba geçecek. Hepsi kendiliğinden gelip gidecek.', pic: (g, s, l) => { room(g, 'salon', s, [0, 0], null, XMAS_PROPS.salon); couple(g, l); } },
+    live: { title: 'Eviniz yılbaşına hazır', now: 'Salonda ışıklı bir ağaç, odalarda hediyeler, başınızda yılbaşı şapkası var. Balkona çıkın: gökyüzünden Noel Baba geçiyor!', cta: 'Ağaca git', pic: (g, s, l) => { room(g, 'salon', s, [0, 0]); couple(g, l); }, run: (c) => c.game.goto('salon', 44, 88) } },
 ];
 const fmtDay = (d) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(d);
 /** O gün gösterilecek etkinlik kartları. */
@@ -50,6 +50,10 @@ function room(g, id, time, [cx, cy], patch, extra = []) {
   lay.items.forEach((it) => !(it.c.wall || it.c.flat) && ents.push({ y: it.y, d: () => it.c.draw(g, it.x, it.y, info) }));
   ents.sort((a, b) => a.y - b.y).forEach((e) => e.d());
   g.restore();
+}
+/** Halının üstünde yan yana duran şapkalı çift (yılbaşı kartı). */
+function couple(g, looks) {
+  looks.forEach((l, i) => { const im = characterSprites(l).down, x = 72 + i * 26, y = 90 - im.height; R(g, x + (im.width >> 1) - 5, 89, 10, 2, 'rgba(30,15,5,0.3)'); g.drawImage(im, x, y); if (!hijabOn(l)) drawHat(g, im, x, y, i ? 1 : -1); });
 }
 /** Sinema salonu düzeni: solda film, sağ üstte iki kamera, altında sohbet. */
 function theater(g, time, looks) {
