@@ -11,21 +11,34 @@
 body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#000;color:#fff6d8;font-family:'Pixelify Sans',monospace;text-align:center;padding:20px;box-sizing:border-box}
 img{width:120px}
 a{color:#000;background:#fcdf4b;text-decoration:none;font-size:20px;padding:12px 24px;border-radius:12px}
+[hidden]{display:none!important}
+p{margin:0;max-width:340px;font-size:18px;line-height:1.4}
 a.web{background:none;color:#b8ad8c;font-size:16px;padding:8px}
 </style>
 </head>
 <body>
 <img src="/assets/loveroom-logo.webp" alt="Get Love Room">
+<p id="not" hidden></p>
 <a id="play" href="https://play.google.com/store/apps/details?id=com.eclip.getloveroom" rel="noopener">Google Play</a>
 <a id="web" class="web" href="/">getloveroom.com</a>
 <script>
-// Sosyal medya için kısa link: getloveroom.com/indir/?ref=instagram. Android'de mağazayı, diğer cihazlarda siteyi açar.
+// Sosyal medya için kısa link: getloveroom.com/indir/?ref=instagram. Herkesi mağazaya götürür.
+// Cihaz Android mi diye bakma: tabletler "masaüstü sitesi" modunda Android olduğunu söylemez.
+// iPhone/iPad'de uygulama olmadığı için sayfa açık kalır ve tarayıcıdan girmeyi önerir.
 (function () {
   var r = (new URLSearchParams(location.search).get('ref') || '').toLowerCase(), ok = /^[a-z0-9_-]{1,30}$/.test(r);
-  var play = document.getElementById('play'), web = document.getElementById('web');
+  var play = document.getElementById('play'), web = document.getElementById('web'), not = document.getElementById('not');
   play.href += '&referrer=' + encodeURIComponent('utm_source=' + (ok ? r : 'indir') + '&utm_medium=link');
   if (ok) web.href = '/?ref=' + r;
-  location.replace(/Android/i.test(navigator.userAgent) ? play.href : web.href);
+  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (!ios) { location.replace(play.href); return; }
+  var tr = /^tr/i.test(navigator.language || '');
+  if (!tr) { document.documentElement.lang = 'en'; document.title = 'Download Get Love Room'; }
+  not.textContent = tr ? "iPhone uygulamamız henüz yok. Get Love Room'u tarayıcıda kullanabilirsin." : "We don't have an iPhone app yet. You can use Get Love Room in your browser.";
+  not.hidden = false;
+  play.hidden = true;
+  web.className = '';
+  web.textContent = tr ? 'Tarayıcıda aç' : 'Open in browser';
 })();
 </script>
 </body>
