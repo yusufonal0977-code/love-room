@@ -86,6 +86,20 @@ function match(g, time, looks) {
   if (flash) R(g, 0, 0, PW, PH, 'rgba(255,255,255,0.7)');
 }
 
+/** Salondaki TV'de oynayan film, önünde sırtı dönük çift. */
+function together(g, time, looks) {
+  room(g, 'salon', time, [12, 0]);
+  const x = 59, y = 12, w = 50, h2 = 28, k = (time * 6) | 0;
+  g.save(); g.beginPath(); g.rect(x, y, w, h2); g.clip();
+  R(g, x, y, w, h2, '#7cc4f0'); R(g, x + 36, y + 4, 7, 7, '#fff1a8');
+  for (let i = 0; i < 3; i++) R(g, x + ((i * 24 + (time * 3 | 0)) % 66) - 12, y + 4 + i * 3, 11, 3, '#ffffff');
+  for (let i = -12; i < w; i += 12) { const q = x + i + (12 - k % 12); R(g, q, y + 19, 12, 9, '#4da35c'); R(g, q + 2, y + 17, 7, 2, '#5fb96d'); }
+  const b = y + 16 - [0, 2, 3, 2, 0, 0][k % 6]; R(g, x + 18, b, 10, 6, '#fff6e8'); R(g, x + 25, b - 4, 6, 6, '#fff6e8'); R(g, x + 26, b - 9, 2, 5, '#fff6e8'); R(g, x + 29, b - 9, 2, 5, '#ffd1dc'); R(g, x + 29, b - 2, 1, 1, OUT); R(g, x + 19, b + 6, 3, 2, '#e6d8c0'); R(g, x + 25, b + 6, 3, 2, '#e6d8c0'); // koşan tavşan
+  g.restore();
+  R(g, x + 2, y + 2, 9, 4, '#e0473f'); R(g, x + 3, y + 3, 2, 2, time % 1 < 0.5 ? '#ffffff' : '#f0a09c'); // canlı ışığı
+  looks.forEach((l, i) => { const im = characterSprites(l).up; g.drawImage(im, 71 + i * 26 - (im.width >> 1), 91 - im.height); });
+}
+
 /** Elde sallanan kedi kulaklı kumanda. */
 function remotePic(g, time, boy) {
   const [rm, rd, re, rn] = boy ? ['#8fc4ff', '#4f87d6', '#d6e9ff', '#2f62b0'] : ['#ff9db5', '#d9688a', '#ffd1dc', '#c9436b'];
@@ -111,6 +125,9 @@ function phone(g, time) {
 
 /** En yeni en üstte. when: koşul sağlanıyorsa gösterilir. run(ctx): "Hemen dene". */
 const NEWS = [
+  { id: 'ortak', when: () => !!window.LoveRoomApp?.castStart, title: 'Siteleri gerçekten birlikte izleyin', // Android 2.2.4 ve sonrası
+    was: 'TV\'de açılan site ikinizde ayrı ayrı açılıyordu.', now: 'Biriniz siteyi açıp ekranı paylaşır, diğeriniz aynı görüntüyü ve sesi canlı izler. Durdurma ve sarma ikinizde de çalışır.',
+    cta: 'TV\'yi aç', pic: (g, s, l) => together(g, s, l), run: (c) => c.tv.open() },
   { id: 'kumanda', title: 'TV\'nin kumandası geldi',
     was: 'Ses, sarma ve yansıtma ayrı ayrı yerlerdeydi.', now: 'Hepsi kedi kulaklı kumandada: sesi ayarla, 10 saniye sar, link aç, yansıt. Sinemada ve alttaki yansıtma düğmesinde.',
     cta: 'Kumandayı aç', run: (c) => { c.game.goto('salon', 96, 92); c.tv.remote(true); },
