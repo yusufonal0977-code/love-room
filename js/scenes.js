@@ -8,6 +8,8 @@ import { C, CATALOG, plant } from './decor.js';
 import { drawSomine, drawSomineClock, armchair as pixArmchair, drawBalkon, drawCity, railing, lightChain, candleTable, foosball, poolTable as pixPool, flower as pixFlower, drawHobi, drawHobiDyn, gameTable, drawYatak, drawYatakDyn, blanket as pixBlanket, drawMutfak, drawMutfakDyn, kitchenTable } from './rooms-pix.js';
 import { drawSalon, drawSalonDyn, sofaBack, lamp as pixLamp, jarTable, plant as pixPlant } from './salon-pix.js';
 import { isXmas, XMAS_PROPS, XMAS_SPOTS, XMAS_LIGHTS } from './xmas.js';
+import { SNOW, SNOW_CAPS, drawBalconySnow, snowTop } from './balcony-snow.js';
+import { drawFireworks, drawCountdown, fireLights } from './fireworks.js';
 import { chessTable, chessChairN, chessChairS, puzzleTable, puzzleSeats, gameCushions } from './tables-pix.js';
 
 export const W = 192, H = 144, WALL = 50;
@@ -29,8 +31,8 @@ export const DECOR = {
 };
 export const bump = () => DECOR.v++;
 
-// Yılbaşı süsleri (xmas.js): açılışta ve dakikada bir tarihe bakılır, dönem başlayınca/bitince yerleşim yenilenir. Yerelde ?yilbasi ile hemen açılır.
-const xmasTest = location.hostname === 'localhost' && new URLSearchParams(location.search).has('yilbasi');
+// Yılbaşı süsleri (xmas.js): açılışta ve dakikada bir tarihe bakılır, dönem başlayınca/bitince yerleşim yenilenir. Yerelde ?yilbasi ya da ?testsaat (features/newyear.js) ile hemen açılır.
+const xmasTest = location.hostname === 'localhost' && /[?&](yilbasi|testsaat)\b/.test(location.search);
 function checkXmas() { const on = xmasTest || isXmas(); if (on !== DECOR.xmas) { DECOR.xmas = on; bump(); } }
 checkXmas();
 setInterval(checkXmas, 60_000);
@@ -269,28 +271,33 @@ function poolTable(g, x, y) {
   R(g, x + 2, y + 20, 3, 4, C.woodD); R(g, x + 45, y + 20, 3, 4, C.woodD);
 }
 
+/** Yılbaşında eşyaların gölgesi karın üstüne düşer (undefined: çizimin kendi zemin rengi). */
+const snowy = () => (DECOR.xmas ? SNOW : undefined);
 /** Balkon: gökyüzü (iki saat dilimi), şehir, bank, ışık zinciri, langırt masası, bizim çiçeğimiz. */
 const balkon = makeScene({
   id: 'balkon',
   name: 'Balkon',
   colors: { floor: '#e88a5c', accent: '#d9784f' },
   draw(g, col) { drawBalkon(g, col); },
-  dyn(g, { hour, partnerHour, t, st }) {
+  dyn(g, { hour, partnerHour, t, st, night: dark, shows = [], view }) {
     // İki saat dilimi farklıysa gökyüzü ikiye bölünür: sol senin, sağ partnerinin gökyüzü
-    const split = partnerHour !== null && Math.abs(((partnerHour - hour + 36) % 24) - 12) < 10;
+    const split = partnerHour !== null && Math.abs(((partnerHour - hour + 36) % 24) - 12) > 0.1;
     if (split) { drawSky(g, 0, 0, W / 2, 58, hour, t); drawSky(g, W / 2, 0, W / 2, 58, partnerHour, t); R(g, W / 2, 0, 1, 58, 'rgba(255,255,255,0.35)'); }
     else drawSky(g, 0, 0, W, 58, hour, t);
+    drawFireworks(g, shows);
     const night = skyColors(hour)[2];
     drawCity(g, night);
     railing(g, night);
     lightChain(g, st.lights, t);
+    drawCountdown(g, shows, view);
+    if (DECOR.xmas) drawBalconySnow(g, dark);
   },
   props: [
-    { id: 'candle', movable: true, y: 112, hit: [136, 88, 26, 26], block: [138, 104, 22, 8], draw(g) { candleTable(g); } },
-    { id: 'foos', movable: true, y: 132, hit: [12, 106, 48, 28], block: [14, 118, 44, 14], draw(g) { foosball(g); } },
-    { id: 'pool', movable: true, y: 132, hit: [70, 104, 54, 30], block: [72, 114, 50, 18], draw(g) { pixPool(g, 72, 108); } },
-    { id: 'flower', movable: true, y: 126, hit: [158, 92, 26, 36], block: [162, 120, 16, 6], draw(g, { t }) { pixFlower(g, 170, 126, t, DECOR.flower); } },
-    { id: 'plant', movable: true, y: 134, hit: [180, 102, 12, 34], block: [178, 128, 12, 6], draw(g) { pixPlant(g, 184, 134, true); } },
+    { id: 'candle', movable: true, y: 112, hit: [136, 88, 26, 26], block: [138, 104, 22, 8], draw(g) { candleTable(g, snowy()); } },
+    { id: 'foos', movable: true, y: 132, hit: [12, 106, 48, 28], block: [14, 118, 44, 14], draw(g) { foosball(g, snowy()); } },
+    { id: 'pool', movable: true, y: 132, hit: [70, 104, 54, 30], block: [72, 114, 50, 18], draw(g) { pixPool(g, 72, 108, snowy()); } },
+    { id: 'flower', movable: true, y: 126, hit: [158, 92, 26, 36], block: [162, 120, 16, 6], draw(g, { t }) { pixFlower(g, 170, 126, t, DECOR.flower, snowy()); } },
+    { id: 'plant', movable: true, y: 134, hit: [180, 102, 12, 34], block: [178, 128, 12, 6], draw(g) { pixPlant(g, 184, 134, true, snowy()); } },
   ],
   blocks: [[0, 0, W, 72], [64, 68, 64, 22]],
   doors: [{ x: 4, y: 84, w: 6, h: 28, to: 'salon', spawn: { x: 176, y: 96, dir: 'left' } }],
@@ -303,7 +310,8 @@ const balkon = makeScene({
     { id: 'flower', prop: 'flower', x: 156, y: 130, hit: [158, 92, 26, 36], label: () => 'Çiçeğimiz' },
   ],
   seats: [{ x: 84, y: 84, group: 'bench' }, { x: 108, y: 84, group: 'bench' }],
-  lights: ({ st }) => [
+  lights: ({ st, shows, view }) => [
+    ...fireLights(shows, view),
     st.lights && { x: 96, y: 14, r: 120, a: 0.75, color: '255,200,110' },
     { x: 148, y: 92, r: 24, a: 0.7, color: '255,190,100', prop: 'candle' },
   ],
@@ -436,14 +444,23 @@ export const DEFAULT_STATE = { lamp: true, tv: false, fire: true, lights: true, 
 
 // ---------- Yerleşim (taşınan eşyalar + dekor dahil) ----------
 const shift = (b, dx, dy) => [b[0] + dx, b[1] + dy, b[2], b[3]];
+/** Küçük saksı ve kullanıcının balkona koyduğu eşyalar: üstlerinde ince kar. Oturulan, asılan ve alevli eşyalar temiz kalır. */
+const DRY = new Set(['candles', 'balloons', 'floorlamp']);
+function capped(sc, props, items) {
+  const add = (key, x, y, draw) => props.push({ id: 'xcap', dx: x, dy: y, sortY: y + 0.01, draw: (g) => { const s = snowTop(key, draw); g.drawImage(s.c, s.dx, s.dy); } });
+  const p = props.find((q) => q.id === 'plant');
+  if (p) add('plant', 184 + p.dx, 134 + p.dy, (g, x, y) => pixPlant(g, x, y, true));
+  items.forEach((it) => { if (!(it.c.wall || it.c.flat || it.c.seat || DRY.has(it.type))) add('item:' + it.type, it.x, it.y, (g, x, y) => it.c.draw(g, x, y, { t: 0, st: DEFAULT_STATE, hour: 12 })); });
+}
 /** Sahnenin o anki yerleşimi: eşyalar, engeller, etkileşim noktaları, koltuklar, ışıklar. Önbellekli. */
 export function layout(sc) {
   if (sc._v === DECOR.v) return sc._lay;
   const moved = DECOR.moved[sc.id] || {};
   const off = (id) => (id && moved[id]) || { dx: 0, dy: 0 };
   // follow: başka bir eşyayla birlikte kayar (oyun masasının minderleri)
-  const props = [...sc.props, ...((DECOR.xmas && XMAS_PROPS[sc.id]) || [])].map((p) => { const o = off(p.follow || p.id); return { ...p, dx: o.dx, dy: o.dy, sortY: p.y + o.dy, hit: p.hit && shift(p.hit, o.dx, o.dy) }; });
+  const props = [...sc.props, ...((DECOR.xmas && XMAS_PROPS[sc.id]) || []), ...(DECOR.xmas && sc.outdoor ? SNOW_CAPS : [])].map((p) => { const o = off(p.follow || p.id); return { ...p, dx: o.dx, dy: o.dy, sortY: p.y + o.dy, hit: p.hit && shift(p.hit, o.dx, o.dy) }; });
   const items = Object.entries(DECOR.items[sc.id] || {}).map(([key, it]) => (CATALOG[it.type] ? { key, ...it, c: CATALOG[it.type] } : null)).filter(Boolean);
+  if (DECOR.xmas && sc.outdoor) capped(sc, props, items);
   const blocks = [...sc.blocks];
   props.forEach((p) => p.block && blocks.push(shift(p.block, p.dx, p.dy)));
   items.forEach((it) => { const b = it.c.block; if (b && !it.c.wall) blocks.push([it.x + b[0], it.y + b[1], b[2], b[3]]); });

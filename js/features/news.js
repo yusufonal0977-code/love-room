@@ -19,8 +19,9 @@ import { track } from './metrics.js';
 const DAY = 864e5, SOON = 14;
 const EVENTS = [
   { id: 'yilbasi', from: [12, 25], to: [1, 7],
-    soon: { title: 'Yılbaşı süsleri geliyor', now: 'Odalara süsler ve hediye kutuları gelecek. Kutuyu açan yılbaşı şapkasını ve Noel Baba kostümünü alacak; yalnızca bu günlerde alınır, hep sende kalır.', pic: (g, s, l) => { room(g, 'salon', s, [0, 0], null, XMAS_PROPS.salon); couple(g, l); } },
-    live: { title: 'Eviniz yılbaşına hazır', now: 'Hediye kutusunu aç: yılbaşı şapkası ve Noel Baba kostümü senin olsun. Yalnızca bu günlerde alınır, hep sende kalır. Balkondan Noel Baba da geçiyor!', cta: 'Hediyeye git', pic: (g, s, l) => { room(g, 'salon', s, [0, 0]); couple(g, l); }, run: (c) => c.game.goto('salon', 44, 88) } },
+    soon: { title: 'Yılbaşı süsleri geliyor', now: 'Odalara süsler ve hediye kutuları gelecek, balkon karla kaplanacak. 31 Aralık gecesi balkonda birlikte geri sayım ve havai fişek var. Kutudan çıkan şapka ve Noel Baba kostümü hep sende kalır.', pic: (g, s, l) => { room(g, 'salon', s, [0, 0], null, XMAS_PROPS.salon); couple(g, l); } },
+    live: { title: 'Eviniz yılbaşına hazır', now: 'Balkon karla kaplandı. 31 Aralık gecesi balkonda buluşun: birlikte geri sayıp havai fişekleri izleyin. Hediye kutusundaki şapka ve Noel Baba kostümü yalnızca bu günlerde alınır, hep sende kalır.',
+      late: 'Balkon karla kaplandı, Noel Baba gökyüzünden geçiyor. Hediye kutusundaki yılbaşı şapkası ve Noel Baba kostümü yalnızca bu günlerde alınır, hep sende kalır.', cta: 'Hediyeye git', pic: (g, s, l) => { room(g, 'salon', s, [0, 0]); couple(g, l); }, run: (c) => c.game.goto('salon', 44, 88) } },
 ];
 const fmtDay = (d) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(d);
 /** O gün gösterilecek etkinlik kartları. */
@@ -31,7 +32,7 @@ export function eventCards(today = new Date()) {
     const end = new Date(y + (wraps ? 1 : 0), e.to[0] - 1, e.to[1]);
     const left = Math.round((start - d0) / DAY), dates = `${fmtDay(start)} - ${fmtDay(end)}`;
     if (left > 0 && left <= SOON) out.push({ ...e.soon, id: `${e.id}${y}s`, head: left === 1 ? t('Yarın başlıyor') : t('{n} gün sonra', { n: left }), dates });
-    else if (d0 >= start && d0 <= end) out.push({ ...e.live, id: `${e.id}${y}`, dates });
+    else if (d0 >= start && d0 <= end) out.push({ ...e.live, ...(e.live.late && d0.getFullYear() > y && { now: e.live.late }), id: `${e.id}${y}`, dates }); // late: gece yarısı geçtikten sonraki metin
   }
   return out;
 }

@@ -234,8 +234,8 @@ export function jarTable(g) {
 }
 
 // ---------- Saksı bitkisi ----------
-export function plant(g, x, y, small = false) {
-  floorShadow(g, x - 6, y, 12, 1, '#c98a55');
+export function plant(g, x, y, small = false, ground = '#c98a55') {
+  floorShadow(g, x - 6, y, 12, 1, ground);
   if (small) return smallPlant(g, x, y);
   // Yapraklar (arkadan öne)
   leaf(g, x - 2, y - 10, 13, -1, '#2e8a4e'); leaf(g, x + 2, y - 10, 13, 1, '#2e8a4e');

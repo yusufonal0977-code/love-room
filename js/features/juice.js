@@ -71,6 +71,23 @@ function tone(freqs, { dur = 0.09, gap = 0.07, vol = 0.05, type = 'triangle' } =
     });
   } catch { /* ses yoksa sessiz geç */ }
 }
+/** Uzak havai fişek: alçak geçiren süzgeçten geçen kısa gürültü ve hafif çıtırtı. k (0-1): her patlama biraz farklı. */
+let hiss = null;
+function boom(k) {
+  if (!sfxOn()) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t0 = ac.currentTime;
+    for (const [at, dur, vol, freq] of [[0, 0.5, 0.11, 260 + k * 160], [0.22, 0.45, 0.014, 2600 + k * 1200]]) {
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = hiss; f.type = at ? 'bandpass' : 'lowpass'; f.frequency.value = freq;
+      g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(vol, t0 + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      s.connect(f).connect(g).connect(ac.destination); s.start(t0 + at, k * 0.4); s.stop(t0 + at + dur + 0.02);
+    }
+  } catch { /* ses yoksa sessiz geç */ }
+}
 export const sfx = {
   pop: () => tone([660], { dur: 0.07, vol: 0.04 }),              // kalp, sarılma
   arrive: () => tone([523, 784], { dur: 0.14, gap: 0.09 }),        // partner geldi
@@ -81,5 +98,8 @@ export const sfx = {
   take: () => tone([294, 147], { dur: 0.08, gap: 0.045, vol: 0.065 }),
   check: () => tone([988, 740], { dur: 0.1, gap: 0.08, vol: 0.045 }),
   lift: () => tone([523], { dur: 0.035, vol: 0.025, type: 'sine' }),
+  // Yılbaşı gecesi: geri sayım tıkırtısı ve uzaktan gelen boğuk fişek
+  tick: () => tone([880], { dur: 0.06, vol: 0.03, type: 'sine' }),
+  firework: (k = 0.5) => boom(k),
   snap: () => tone([784, 1175], { dur: 0.07, gap: 0.035, vol: 0.045, type: 'sine' }),
 };

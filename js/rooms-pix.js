@@ -139,8 +139,12 @@ function tileFloor(g, y0, c1, c2) {
 export function drawBalkon(g, col) {
   tileFloor(g, 66, col.floor, col.accent);
   railing(g);
-  // Bank (karşıya bakan): sırt çıtaları, oturak, minderler
-  floorShadow(g, 66, 93, 60, 2, col.floor);
+  bench(g, col.floor);
+  balconyDoor(g);
+}
+/** Bank (karşıya bakan): sırt çıtaları, oturak, minderler. ground: altındaki zeminin rengi (gölge için). */
+export function bench(g, ground) {
+  floorShadow(g, 66, 93, 60, 2, ground);
   const w = ramp(WOOD), wl = ramp(WOOD_L);
   for (const sy of [70, 75]) { R(g, 67, sy - 1, 58, 6, OUT); R(g, 68, sy, 56, 4, w.m); R(g, 68, sy, 56, 1, w.l); grain(g, 68, sy, 56, 4, w.d, sy, 2); }
   R(g, 69, 69, 3, 12, OUT); R(g, 120, 69, 3, 12, OUT);
@@ -149,7 +153,9 @@ export function drawBalkon(g, col) {
   for (const [mx, mc] of [[76, '#ff7a59'], [106, '#3fb7a4']]) { // minderler
     const k = ramp(mc); R(g, mx - 1, 75, 12, 10, OUT); R(g, mx, 76, 10, 8, k.m); R(g, mx, 76, 10, 1, k.h); dith(g, mx, 81, 10, 3, k.d); P(g, mx + 5, 79, k.d2);
   }
-  // Sol cam kapı
+}
+/** Balkonun sol cam kapısı ve paspası. */
+export function balconyDoor(g) {
   R(g, 0, 71, 6, 46, OUT); R(g, 0, 72, 5, 44, '#fff3dc'); R(g, 0, 74, 3, 40, '#9ad0ff'); P(g, 1, 76, '#ffffff'); P(g, 1, 77, '#ffffff'); R(g, 0, 95, 3, 1, '#fff3dc');
   R(g, 5, 91, 13, 12, OUT); R(g, 6, 92, 11, 10, '#b48a54'); R(g, 6, 92, 11, 1, '#d8b47c');
 }
@@ -177,15 +183,15 @@ export function lightChain(g, on, t) {
     R(g, x - 1, y - 1, 3, 5, OUT); R(g, x - 2, y, 5, 3, OUT); R(g, x - 1, y, 3, 3, c); if (on) P(g, x - 1, y, '#fff6c8');
   }
 }
-export function candleTable(g) {
-  floorShadow(g, 140, 111, 18, 2, '#e88a5c');
+export function candleTable(g, ground = '#e88a5c') {
+  floorShadow(g, 140, 111, 18, 2, ground);
   R(g, 139, 97, 20, 5, OUT); R(g, 140, 98, 18, 1, '#ffffff'); R(g, 140, 99, 18, 2, '#e8dcc4');
   R(g, 147, 101, 4, 10, OUT); R(g, 148, 101, 2, 10, '#4a4340'); R(g, 143, 109, 12, 4, OUT); R(g, 144, 110, 10, 2, '#4a4340');
   R(g, 145, 93, 5, 6, OUT); R(g, 146, 94, 3, 4, '#fff3dc'); P(g, 146, 94, '#ffffff');
   P(g, 147, 92, '#ffd27a'); P(g, 147, 91, '#fff1a8'); P(g, 147, 93, '#ff9a3a');
 }
-export function foosball(g) {
-  floorShadow(g, 14, 131, 44, 2, '#e88a5c');
+export function foosball(g, ground = '#e88a5c') {
+  floorShadow(g, 14, 131, 44, 2, ground);
   R(g, 13, 111, 46, 18, OUT); const w = ramp(WOOD_D);
   R(g, 14, 112, 44, 16, w.m); R(g, 14, 112, 44, 1, w.l); R(g, 14, 126, 44, 2, w.d2);
   R(g, 16, 114, 40, 11, '#2e8a4e'); const gk = ramp('#3fae5a'); R(g, 17, 114, 38, 10, gk.m); dith(g, 17, 115, 38, 9, gk.l, 1);
@@ -198,8 +204,8 @@ export function foosball(g) {
   R(g, 34, 119, 3, 3, OUT); P(g, 35, 120, '#ffffff');
   for (const lx of [16, 53]) { R(g, lx - 1, 128, 5, 5, OUT); R(g, lx, 128, 3, 4, w.d); }
 }
-export function poolTable(g, x, y) {
-  floorShadow(g, x, y + 24, 50, 2, '#e88a5c');
+export function poolTable(g, x, y, ground = '#e88a5c') {
+  floorShadow(g, x, y + 24, 50, 2, ground);
   R(g, x - 1, y + 1, 52, 21, OUT); const w = ramp('#6b3e22');
   R(g, x, y + 2, 50, 18, w.m); R(g, x, y + 2, 50, 1, w.l); R(g, x, y + 19, 50, 1, w.d2);
   R(g, x + 2, y + 4, 46, 14, '#1f6a40'); const f = ramp('#3fa86a'); R(g, x + 3, y + 5, 44, 12, f.m); dith(g, x + 3, y + 5, 44, 2, f.d);
@@ -209,8 +215,8 @@ export function poolTable(g, x, y) {
   for (const lx of [x + 2, x + 45]) { R(g, lx - 1, y + 20, 5, 5, OUT); R(g, lx, y + 20, 3, 4, WOOD_D); }
 }
 /** Bizim çiçeğimiz: 0 tohum, 1 filiz, 2 tomurcuk, 3 çiçek; uzun süre sulanmazsa boyun büker. */
-export function flower(g, x, y, t, { stage, wilt }) {
-  floorShadow(g, x - 7, y, 14, 1, '#e88a5c');
+export function flower(g, x, y, t, { stage, wilt }, ground = '#e88a5c') {
+  floorShadow(g, x - 7, y, 14, 1, ground);
   const pot = ramp('#ff7a59');
   R(g, x - 8, y - 12, 16, 13, OUT);
   R(g, x - 7, y - 10, 14, 10, pot.m); R(g, x - 7, y - 10, 2, 10, pot.l); R(g, x + 4, y - 10, 3, 10, pot.d); R(g, x - 7, y - 2, 14, 2, pot.d2);

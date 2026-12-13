@@ -35,6 +35,7 @@ import { createKitchen } from './features/kitchen.js';
 import { createSleep } from './features/sleep.js';
 import { trackActivity, track } from './features/metrics.js';
 import { createGoals } from './features/goals.js';
+import { createNewYear, clock, testZone } from './features/newyear.js';
 import { createGift, edition, ITEMS } from './features/gift.js';
 import { burst, sfx, sfxOn, toggleSfx } from './features/juice.js';
 import { createPush, pushConfigured } from './features/push.js';
@@ -347,15 +348,17 @@ async function enterWorld(rid, fresh = false) {
 
   const hourOf = (zone) => {
     try {
-      const p = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(now()));
+      const p = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(clock()));
       return +p.find((x) => x.type === 'hour').value + +p.find((x) => x.type === 'minute').value / 60;
     } catch { return null; }
   };
+  const partnerZone = () => testZone || partnerProfile?.tz;
+  let newYear = null; // yılbaşı gecesi (features/newyear.js)
   const previewHour = params.has('saat') ? +params.get('saat') : null;
 
   // Özellik modüllerinin ortak bağlamı
   const ctx = {
-    uid: user.uid, live, call,
+    uid: user.uid, live, call, tz,
     partnerUid, partnerName: pName, partnerTz: () => partnerProfile?.tz, partnerOnline: () => !!partnerP(), partnerCam: () => !!partnerP()?.cam,
     rid, myName: () => profile.name, mySide: () => profile.side ?? 'sun', myLook: () => profile.look ?? DEFAULT_LOOK, isHost,
     inv: () => (profile.inv ||= {}), // sınırlı eşyalar (features/gift.js)
@@ -399,7 +402,8 @@ async function enterWorld(rid, fresh = false) {
       if (!p || !partnerProfile) return null;
       return { ...p, look: partnerProfile.look ?? DEFAULT_LOOK, side: partnerProfile.side ?? 'moon', name: partnerProfile.name };
     },
-    getHours: () => ({ hour: previewHour ?? hourOf(tz) ?? 12, partnerHour: partnerProfile?.tz && partnerProfile.tz !== tz ? hourOf(partnerProfile.tz) : null }),
+    getHours: () => ({ hour: previewHour ?? hourOf(tz) ?? 12, partnerHour: partnerZone() && partnerZone() !== tz ? hourOf(partnerZone()) : null, shows: newYear?.list() }),
+    skyFocus: (x) => newYear?.focusX(x),
     isHost,
     getCat: () => catPos,
     onCat: throttle((c) => live.setCat(c), 250),
@@ -444,6 +448,7 @@ async function enterWorld(rid, fresh = false) {
   ctx.rate = createRate(); ctx.rate.start();
   const draw = createDraw(ctx);
   const gift = createGift(ctx);
+  newYear = createNewYear(ctx);
   care = createCare(ctx);
   // Masa başı oyunları (satranç, yapboz): açılır pencere yok, oyun masanın üstünde oynanır
   const tabletop = createTabletop(ctx);
@@ -606,6 +611,7 @@ async function enterWorld(rid, fresh = false) {
     if (game.sameRoom() && partnerP()?.seat < 0) return game.approach(go);
     toast(t(kind === 'hug' ? 'Sarılmak için aynı odaya git' : 'Öpmek için aynı odaya git'));
   };
+  ctx.touch = touch;
   $('hugBtn').onclick = () => touch('hug');
   $('kissBtn').onclick = () => touch('kiss');
   $('hubBtn').onclick = openHub;
@@ -685,7 +691,7 @@ async function enterWorld(rid, fresh = false) {
   async function deleteEverything() {
     toast(t('Siliniyor…'), 8000);
     call.setPartner(null);
-    clearInterval(minuteTick); clearInterval(activityTick); kitchen.stop(); sleep.stop(); game.stop(); live.leave();
+    clearInterval(minuteTick); clearInterval(activityTick); kitchen.stop(); sleep.stop(); newYear.stop(); game.stop(); live.leave();
     await deleteAccountData({ uid: user.uid, rid, room: room.data });
     try { await deleteUser(auth.currentUser); }
     catch (e) {

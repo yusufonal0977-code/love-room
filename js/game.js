@@ -67,10 +67,11 @@ export function createGame(opts) {
     }
     const vw = innerWidth, vh = innerHeight, sw = W * scale, sh = H * scale;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const focusX = cine ? TV[0] + TV[2] / 2 : focus ? focus[0] + focus[2] / 2 : Math.round(me.x);
+    const sky = me.scene === 'balkon' && !me.moving && !cine && !focus ? opts.skyFocus?.(me.x) : null; // yılbaşı gösterisi: kadraj gökyüzüne kayar
+    const focusX = cine ? TV[0] + TV[2] / 2 : focus ? focus[0] + focus[2] / 2 : sky ?? Math.round(me.x);
     const tx = sw <= vw ? (vw - sw) / 2 : clamp(vw / 2 - focusX * scale, vw - sw, 0);
     // Kanepede TV'ye dönük oturunca kamera TV'yi de gösterecek şekilde yukarı kayar
-    const focusY = cine ? TV[1] + TV[3] / 2 : focus ? focus[1] + focus[3] / 2 : seatOf(me)?.pose === 'back' ? 64 : Math.round(me.y) - 24;
+    const focusY = cine ? TV[1] + TV[3] / 2 : focus ? focus[1] + focus[3] / 2 : sky != null ? 40 : seatOf(me)?.pose === 'back' ? 64 : Math.round(me.y) - 24;
     const ty = sh <= vh ? (vh - sh) / 2 : clamp((cine ? (vh - 80) / 2 : vh / 2) - focusY * scale, vh - sh, 0);
     // Yürürken kamera karaktere kilitli (aynı tam piksel adımlarıyla kayar); durunca/geçişlerde yumuşak
     const k = cam.snap || (me.moving && !cine && !focus && scale === targetScale) ? 1 : Math.min(1, dt * 4);
@@ -678,7 +679,7 @@ export function createGame(opts) {
     step(dt); stepFade(dt); stepPartner(dt); stepCat(dt); stepParts(dt); report(nowMs);
     const sc = scene(), l = lay();
     const hours = opts.getHours();
-    const info = { st: opts.getShared(), t, ...hours, night: Math.max(nightLevel(hours.hour) * (sc.outdoor ? 0.85 : 1), sc.dim || 0) };
+    const info = { st: opts.getShared(), t, ...hours, view: [-cam.x / scale, (innerWidth - cam.x) / scale], night: Math.max(nightLevel(hours.hour) * (sc.outdoor ? 0.85 : 1), sc.dim || 0) };
     lastNight = info.night;
     ctx.drawImage(sc.bg, 0, 0);
     sc.dyn?.(ctx, info);
