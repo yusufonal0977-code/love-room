@@ -126,7 +126,10 @@ public class MainActivity extends Activity {
       @Override public void onShowCustomView(View view, CustomViewCallback cb) { showFull(view, cb); }
       @Override public void onHideCustomView() { exitFull(); }
     });
-    web.loadUrl(urlFor(getIntent()));
+    // Linkle ya da widget'la açıldıysa doğrudan; yoksa ilk açılışta mağazadan gelen davete bakılır (en çok 1,5 sn)
+    Intent first = getIntent();
+    if (first != null && (first.getData() != null || first.hasExtra("ac"))) web.loadUrl(urlFor(first));
+    else InstallInvite.read(this, (code) -> { if (web.getUrl() == null) web.loadUrl(code == null ? urlFor(first) : SITE + "?app=1&davet=" + code); });
     WidgetWorker.schedule(this);
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
   }

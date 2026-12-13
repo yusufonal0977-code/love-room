@@ -11,8 +11,8 @@ android {
     applicationId 'com.eclip.getloveroom'
     minSdk 24
     targetSdk 36
-    versionCode 16
-    versionName '2.2.4'
+    versionCode 17
+    versionName '2.2.5'
   }
   signingConfigs {
     release {
@@ -40,4 +40,5 @@ dependencies {
   implementation 'androidx.webkit:webkit:1.17.1'
   implementation 'androidx.appcompat:appcompat:1.7.0'
   implementation 'com.google.android.play:review:2.0.2'
+  implementation 'com.android.installreferrer:installreferrer:2.2'
 }

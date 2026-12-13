@@ -1,7 +1,7 @@
 // Get Love Room — giriş akışı ve dünya: açılış → giriş → (davet | ev kurma) → oda.
 import { firstUser, linkGoogle, loginGoogle, loginGuest, logout, now } from './fb.js';
 import { pickQuality } from './screenshare.js';
-import { connectApp, inApp, openDownload, openWidgets, PLAY_URL } from './features/app.js';
+import { connectApp, inApp, openDownload, openWidgets, playUrl } from './features/app.js';
 import { createRadio } from './features/radio.js';
 import { startTour } from './features/tour.js';
 import { applyOrient, cycleOrient, orientPref } from './orient.js';
@@ -85,6 +85,12 @@ if (params.get('davet')) {
   history.replaceState(null, '', location.pathname);
 }
 
+// Paylaşım kanalı (?ref=instagram): Google Play linkine eklenir, Play Console'da hangi kanalın indirme getirdiği görünür
+if (/^[a-z0-9_-]{1,30}$/i.test(params.get('ref') || '')) {
+  sessionStorage.setItem('lr.ref', params.get('ref').toLowerCase());
+  if (params.size === 1) history.replaceState(null, '', location.pathname);
+}
+
 let user = null, profile = null, spotifyReturn = null, beforeLogout = null;
 
 async function boot() {
@@ -110,6 +116,7 @@ function showGate() {
   show('gate');
   // Play rozeti: uygulamanın içinde ve iPhone'da gereksiz
   $('playBadge').hidden = $('playNote').hidden = inApp() || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  $('playBadge').href = playUrl('giris');
   if (inviteCode) $('gateNote').textContent = t('Partnerin seni bekliyor. Giriş yap ve odaya gel.');
 }
 // Android uygulamasında geri tuşu: önce açık pencere/menü kapanır; kapatacak bir şey yoksa uygulama arka plana gider
@@ -630,7 +637,7 @@ async function enterWorld(rid, fresh = false) {
   $('shareAppBtn').onclick = () => { $('menu').hidden = true; share.open(); };
   ctx.shareApp = async () => {
     closeSheet();
-    const link = inApp() ? PLAY_URL : 'https://getloveroom.com';
+    const link = inApp() ? playUrl('oneri', { invite: null }) : 'https://getloveroom.com';
     const text = t('Uzaktaki sevgilinle ortak bir piksel ev: birlikte film izleyin, müzik dinleyin, oyun oynayın. Ücretsiz:');
     track('app_share');
     await sendLink({ text, url: link });

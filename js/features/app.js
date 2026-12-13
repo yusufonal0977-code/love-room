@@ -10,6 +10,13 @@ import { t } from '../i18n.js';
 export const inApp = () => !!window.LoveRoomApp;
 export const APK_URL = 'https://github.com/yusufonal0977-code/love-room/releases/download/android/GetLoveRoom.apk';
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.eclip.getloveroom';
+/** Play linki + yükleme kaynağı. Play bu metni kurulan uygulamaya verir: kanal (utm_*) Play Console'da görünür,
+ *  davet kodu ise uygulamanın ilk açılışında geri okunur (Android 2.2.5+), partner linke ikinci kez dokunmaz. */
+export function playUrl(source = 'site', { invite = sessionStorage.getItem('lr.davet') } = {}) {
+  const q = new URLSearchParams({ utm_source: sessionStorage.getItem('lr.ref') || source, utm_medium: 'site' });
+  if (/^[A-Za-z0-9_-]{4,40}$/.test(invite || '')) { q.set('utm_campaign', 'davet'); q.set('davet', invite); }
+  return `${PLAY_URL}&referrer=${encodeURIComponent(q)}`;
+}
 /** Uygulamanın içinden Play Store uygulamasını doğrudan açar (WebView https dışı linkleri telefona verir). */
 export const PLAY_MARKET = 'market://details?id=com.eclip.getloveroom';
 
@@ -91,7 +98,7 @@ export function openDownload() {
   const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   b.append(h('p', {}, t('Android uygulamasıyla ana ekrana widget ekleyebilirsiniz: ortak tuvaliniz, evcil dostunuz ve ilişki saatiniz telefonun ekranında durur.')));
   if (ios) { b.append(h('p', { class: 'small' }, t("iPhone uygulaması henüz yok. Şimdilik Safari'de Paylaş, sonra \"Ana Ekrana Ekle\" ile siteyi uygulama gibi açabilirsin."))); return; }
-  const badge = h('a', { class: 'playbadge', href: PLAY_URL, target: '_blank', rel: 'noopener' });
+  const badge = h('a', { class: 'playbadge', href: playUrl('menu'), target: '_blank', rel: 'noopener' });
   badge.innerHTML = document.querySelector('#playBadge .playtri')?.outerHTML || '';
   badge.append(h('span', {}, h('small', {}, t('Android uygulaması')), h('b', {}, t("Google Play'den indir"))));
   b.append(h('p', {}, t("Get Love Room artık Google Play'de. Ücretsiz indir, aynı hesapla gir; evin seni bekliyor.")), h('div', { class: 'center' }, badge));
