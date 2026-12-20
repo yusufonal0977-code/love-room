@@ -433,8 +433,8 @@ button.spotify { background: #1db954; border-color: #1db954; color: #04130a; box
 .mem button { aspect-ratio: 1; padding: 0; display: grid; place-items: center; background: repeating-linear-gradient(45deg, #2b2410 0 6px, #221d13 6px 12px); color: #1a1608; }
 .mem button.up { border-color: #fff6; }
 .mem button .ic { width: 32px; height: 32px; margin: 0; }
-.foos { width: 100%; aspect-ratio: 5 / 3; border-radius: 10px; touch-action: none; border: 6px solid #7a4426; }
-.foos.pool { aspect-ratio: 400 / 220; border: 0; }
+canvas.foos { width: 100%; aspect-ratio: 5 / 3; border-radius: 10px; touch-action: none; border: 6px solid #7a4426; }
+canvas.foos.pool { aspect-ratio: 400 / 220; border: 0; }
 .foos-score { font-size: 1.15em; font-weight: 800; margin: 0 0 6px; }
 .foos-kick { min-width: 140px; font-size: 1.1em; touch-action: none; user-select: none; }
 
@@ -574,7 +574,7 @@ body.viewer #inviteChip { background: var(--sun); color: #1a1608; font-weight: 7
 @media (max-width: 340px) { #bar button { width: 29px; height: 36px; border-radius: 9px; } #bar .ic { width: 17px; height: 17px; } }
 
 /* Mutfak */
-.foos.counter { aspect-ratio: 2 / 1; border: 0; }
+canvas.foos.counter { aspect-ratio: 2 / 1; border: 0; }
 .cookarea { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .cookarea .row.center { justify-content: center; }
 button.big { font-size: 20px; padding: 14px 22px; }
@@ -805,7 +805,7 @@ button.big { font-size: 20px; padding: 14px 22px; }
     padding: 0 max(14px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
   .card.sheet.game .sheethead { margin: 0; padding: 6px 0 2px; }
   .card.sheet.game #sheetBody { flex: 1; min-height: 0; overflow-y: auto; align-items: center; gap: 6px; }
-  .card.sheet.game .foos { width: auto; max-width: 100%; height: calc(100dvh - 166px); align-self: center; }
+  .card.sheet.game canvas.foos { width: auto; max-width: 100%; height: calc(100dvh - 166px); align-self: center; }
   .card.sheet.game .xox { width: min(100%, calc(100dvh - 130px)); }
   .card.sheet.game .foos-score { margin: 0; }
 }

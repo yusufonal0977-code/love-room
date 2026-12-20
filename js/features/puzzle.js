@@ -25,7 +25,9 @@ const FOCUS = [13, 70, 56, 50]; // kameranın yaklaştığı dünya dikdörtgeni
 const COUNTS = [12, 24, 48, 96];
 const SNAP = 0.32; // parça hedefine (kendi boyunun bu oranı kadar) yaklaşınca yerine oturur
 const LOCK_MS = 8000; // tutulan parçanın kilidi bu süre tazelenmezse düşer (bağlantısı kopan kişi parçayı bırakmış sayılır)
-const HAND_MS = 6000; // partnerin eli bu süre güncellenmezse masadan kalkar
+const HAND_MS = 6000; // partnerin parça tutan eli bu süre güncellenmezse masadan kalkar
+const IDLE_MS = 2500; // parça tutmayan el (yalnızca dokunuş/imleç) bu süre sonra solarak kalkar
+const SEND_MS = 50; // el ve parça konumu en fazla bu sıklıkla gönderilir
 const ASPECT = [0.56, 1.78]; // çok uzun panoramalar ortadan kırpılır
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -179,7 +181,7 @@ export function createPuzzle(ctx, table) {
   }
 
   live.on('games/puzzle', (v) => {
-    const prev = data;
+    const prev = data, prevP = list();
     data = v && typeof v.img === 'string' && v.cols > 1 && v.rows > 1 && v.aspect > 0 && v.m > 0 ? v : null;
     const fresh = !!data && (!prev || prev.round !== data.round || prev.img !== data.img);
     if (!data) { cs = null; img = null; imgSrc = ''; imgFail = false; }
@@ -191,6 +193,7 @@ export function createPuzzle(ctx, table) {
     }
     // Son iki parça aynı anda yerleşse de bitiş bir kez yazılır
     if (data && !data.doneAt && list().every((p) => p.d)) runTransaction(ref('doneAt'), (x) => x || now()).catch(() => {});
+    if (view && data && !fresh) list().forEach((p, i) => { if (p.d && prevP[i] && !prevP[i].d && p.by !== uid) view.snapFx(i); });
     if (loaded && data && !fresh && !prev?.doneAt && data.doneAt) completed();
     refreshMini();
     loaded = true;
@@ -249,13 +252,35 @@ export function createPuzzle(ctx, table) {
     const newSetup = () => ({ img: null, aspect: 0.75, n: 24, from: null });
     let sw = 1, sh = 1, dpr = 1, base = 1, zoom = 1, panX = 0, panY = 0, renderedBase = 0;
     let R = null; // { W, H, pad, k, cvs, paths, tray, done }: ekrana göre hazırlanmış parça resimleri
-    let mine = null, pinch = null, pan = null, raf = 0, lastTap = 0, sparks = [], shineAt = 0, busy = false;
+    let lastTs = 0, mine = null, pinch = null, pan = null, raf = 0, lastTap = 0, sparks = [], shineAt = 0, busy = false;
     let setup = data ? null : newSetup(), album = null, hands = {}, added = 0, hung = 0, sharing = false;
     let hint = localStorage.getItem('lr.pzHint') !== '0';
     const pointers = new Map(), pHand = { x: 0, y: 0, on: false };
+    let lastCursorSend = 0;
     const handRef = live.ref(`games/puzzleHand/${uid}`);
     onDisconnect(handRef).remove();
     const offHands = live.on('games/puzzleHand', (v) => { hands = v || {}; loop(); });
+    // Kurulum (fotoğraf ve parça sayısı) ikinizde ortak: biri seçince diğerinin masasında da aynısı görünür
+    const setupRef = live.ref('games/puzzleSetup');
+    let setupSeen = 0, cursor = null, cursorAt = 0;
+    const pushSetup = async () => {
+      if (!ctx.partnerUid()) return;
+      if (!setup) return set(setupRef, null).catch(() => {});
+      const s0 = setup;
+      if (s0.img && s0.img.startsWith('data:') && !s0.from) { const url = await storeImage(s0.img); if (setup === s0 && s0.img.startsWith('data:')) s0.img = url; }
+      if (setup !== s0) return;
+      set(setupRef, { img: s0.img || null, aspect: s0.aspect, n: s0.n, from: s0.from || null, by: uid, at: now() }).catch(() => {});
+    };
+    const offSetup = live.on('games/puzzleSetup', (v) => {
+      if (!v || v.by === uid) { if (!v && setup && data && setupSeen) { setupSeen = 0; setup = null; placeSetup(); fit(); syncStatus(); } return; }
+      if ((v.at || 0) <= setupSeen || now() - (v.at || 0) > 15 * 60_000) return;
+      setupSeen = v.at;
+      if (mine) drop();
+      setup = { img: typeof v.img === 'string' ? v.img : null, aspect: v.aspect > 0 ? v.aspect : 0.75, n: COUNTS.includes(v.n) ? v.n : 24, from: v.from || null };
+      R = null; zoom = 1; panX = panY = 0;
+      if (!album) loadAlbum();
+      showSetup();
+    });
 
     // Geometri: tepsi birimi → ekran
     const geo = () => (setup || !data ? { A: setup?.aspect || 0.75, M: 0.36, E: 0.06 } : { A: data.aspect, M: data.m, E: tabPad(data.cols, data.rows, data.aspect) });
@@ -351,7 +376,8 @@ export function createPuzzle(ctx, table) {
       g.drawImage(pc, cx + (x - R.pad * f - cx) * s, cy + (y - R.pad * f - cy) * s, pc.width * f * s, pc.height * f * s);
       if (lifted) g.restore();
     }
-    function drawHand(x, y) {
+    function drawHand(x, y, a = 1) {
+      g.globalAlpha = a;
       const hs = handSprite(ctx.partnerProfile()?.side === 'sun' ? 'sun' : 'moon'), z = 2;
       g.imageSmoothingEnabled = false;
       g.drawImage(hs, Math.round(x - 3 * z), Math.round(y - z), hs.width * z, hs.height * z);
@@ -360,15 +386,17 @@ export function createPuzzle(ctx, table) {
       const label = pName(), lw = g.measureText(label).width + 10, ly = y + hs.height * z;
       g.fillStyle = 'rgba(18,15,9,0.82)'; rr(x - 4, ly, lw, 18, 6); g.fill();
       g.fillStyle = '#fff6d8'; g.fillText(label, x + 1, ly + 3);
+      g.globalAlpha = 1;
     }
     function partnerHand() {
       const p = ctx.partnerUid(), hd = p && hands[p];
-      return hd && now() - (hd.t || 0) < HAND_MS ? hd : null;
+      return hd && now() - (hd.t || 0) < (hd.i >= 0 ? HAND_MS : IDLE_MS) ? hd : null;
     }
     function draw(ts = performance.now()) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, sw, sh);
       const [tx, ty, tw, th] = drawTable();
+      const dt = Math.min(100, Math.max(1, ts - (lastTs || ts - 16))); lastTs = ts;
       let more = !!mine || sparks.length > 0 || (shineAt && ts - shineAt < 1700);
       const playing = !!data && !setup;
       if (playing && img) {
@@ -383,10 +411,13 @@ export function createPuzzle(ctx, table) {
         // Partnerin eli yumuşakça izler; tuttuğu parça elinin altında
         if (hd) {
           if (!pHand.on) { pHand.x = hd.x; pHand.y = hd.y; pHand.on = true; }
-          pHand.x += (hd.x - pHand.x) * 0.35; pHand.y += (hd.y - pHand.y) * 0.35;
+          const k = 1 - Math.exp(-dt / 45); // zamana bağlı yumuşatma: her ekran hızında aynı akıcılık
+          pHand.x += (hd.x - pHand.x) * k; pHand.y += (hd.y - pHand.y) * k;
           if (Math.abs(hd.x - pHand.x) > 0.0005 || Math.abs(hd.y - pHand.y) > 0.0005) more = true;
           if (pHeld >= 0) drawPiece(pHeld, pHand.x + (hd.ox || 0), pHand.y + (hd.oy || 0), true);
-          drawHand(...toScreen(pHand.x, pHand.y));
+          const age = now() - (hd.t || 0), a = hd.i >= 0 ? 1 : clamp((IDLE_MS - age) / 600, 0, 1);
+          if (a < 1) more = true;
+          drawHand(...toScreen(pHand.x, pHand.y), a);
         } else pHand.on = false;
         if (mine) drawPiece(mine.i, mine.px, mine.py, true);
       }
@@ -430,7 +461,7 @@ export function createPuzzle(ctx, table) {
       tray.replaceChildren(...(has
         ? [h('img', { src: setup.img, alt: '' }), h('span', { class: 'pzchange' }, 'Değiştir')]
         : [h('span', { class: 'pzicon', html: icon('upload') }), h('b', {}, 'Fotoğrafınızı tepsiye koyun'), h('small', {}, album?.length ? 'Dokunup yükle ya da aşağıdaki albümden seç' : 'Dokunup telefonundan ya da bilgisayarından seç')]));
-      chips.replaceChildren(...COUNTS.map((n) => h('button', { class: 'pzchip' + (n === setup.n ? ' sel' : ''), onclick: () => { setup.n = n; buildSetup(); syncStatus(); } }, n)), h('small', {}, 'parça'));
+      chips.replaceChildren(...COUNTS.map((n) => h('button', { class: 'pzchip' + (n === setup.n ? ' sel' : ''), onclick: () => { setup.n = n; buildSetup(); syncStatus(); pushSetup(); } }, n)), h('small', {}, 'parça'));
       polaRow.replaceChildren(...(album || []).map((it, i) => h('button', { class: 'pola' + (setup.from === it.key ? ' sel' : ''), style: `--r:${((i * 37) % 9) - 4}deg`, onclick: () => choose(it.img, it.key) }, h('img', { src: it.img, alt: '', loading: 'lazy' }))));
       placeSetup();
     }
@@ -455,7 +486,7 @@ export function createPuzzle(ctx, table) {
         toast(e?.message === 'heic' ? t('Bu fotoğraf HEIC biçiminde, açılamadı. Kamera ayarlarından JPEG seç ya da başka bir fotoğraf dene.') : t('Bu fotoğraf açılamadı. Başka bir fotoğraf dene.'), 4200);
       }
       busy = false;
-      if (setup) showSetup();
+      if (setup) { showSetup(); pushSetup(); }
     }
     async function upload() { const f = await pickImage(); if (f) choose(f); }
     function openSetup() {
@@ -464,9 +495,11 @@ export function createPuzzle(ctx, table) {
       R = null; zoom = 1; panX = panY = 0;
       if (!album) loadAlbum();
       showSetup();
+      pushSetup();
     }
     function cancelSetup() {
       setup = null;
+      set(setupRef, null).catch(() => {});
       placeSetup(); fit(); syncStatus();
     }
     async function start() {
@@ -477,6 +510,7 @@ export function createPuzzle(ctx, table) {
         const url = await storeImage(s0.img);
         await set(ref(), { img: url, aspect: s0.aspect, cols, rows, seed, m, from: s0.from || null, by: uid, at: now(), round: (data?.round || 0) + 1, pieces: scatter(cols, rows, s0.aspect, m, seed), doneAt: null });
         set(live.ref('games/puzzleHand'), null).catch(() => {});
+        set(setupRef, null).catch(() => {});
       } catch (e) { console.warn('yapboz', e); toast(t('Yapboz kaydedilemedi; internetini kontrol edip tekrar dene.')); }
       busy = false;
       syncStatus();
@@ -497,7 +531,8 @@ export function createPuzzle(ctx, table) {
     }
     function sendHand() {
       if (!ctx.partnerUid()) return;
-      set(handRef, mine ? { x: r4(mine.px - mine.ox), y: r4(mine.py - mine.oy), i: mine.i, ox: r4(mine.ox), oy: r4(mine.oy), t: now() } : null).catch(() => {});
+      const idle = !mine && cursor && performance.now() - cursorAt < IDLE_MS;
+      set(handRef, mine ? { x: r4(mine.px - mine.ox), y: r4(mine.py - mine.oy), i: mine.i, ox: r4(mine.ox), oy: r4(mine.oy), t: now() } : idle ? { x: r4(cursor[0]), y: r4(cursor[1]), i: -1, t: now() } : null).catch(() => {});
     }
     function release(msg) {
       if (!mine) return;
@@ -569,6 +604,7 @@ export function createPuzzle(ctx, table) {
       if (pointers.size > 1) return;
       if (data && R && !data.doneAt) {
         const [u, v] = toUnits(x, y), i = pick(u, v);
+        cursor = [u, v]; cursorAt = performance.now();
         if (i >= 0) return grab(i, u, v, e.pointerId);
       }
       const tn = performance.now();
@@ -588,8 +624,14 @@ export function createPuzzle(ctx, table) {
         const [u, v] = toUnits(x, y), G = geo(), pw = 1 / data.cols, ph = G.A / data.rows;
         mine.px = clamp(u + mine.ox, -G.M, 1 + G.M - pw); mine.py = clamp(v + mine.oy, -G.M, G.A + G.M - ph);
         const tn = performance.now();
-        if (tn - mine.sentAt > 90) { mine.sentAt = tn; sendHand(); }
+        cursor = [u, v]; cursorAt = tn;
+        if (tn - mine.sentAt > SEND_MS) { mine.sentAt = tn; sendHand(); }
         return loop();
+      }
+      // Parça tutmadan masada gezinen parmak ya da imleç de partnerde el olarak görünür
+      if (!setup && data && !pinch) {
+        cursor = toUnits(x, y); const tn = performance.now(); cursorAt = tn;
+        if (tn - lastCursorSend > SEND_MS) { lastCursorSend = tn; sendHand(); }
       }
       if (pan && e.pointerId === pan.id && zoom > 1) { panX = pan.px + (x - pan.x); panY = pan.py + (y - pan.y); clampPan(); loop(); }
     };
@@ -599,6 +641,7 @@ export function createPuzzle(ctx, table) {
       if (pan?.id === e.pointerId) pan = null;
       if (mine && e.pointerId === mine.id) drop();
     };
+    cv.onpointerleave = (e) => { if (e.pointerType === 'mouse' && !mine) { cursor = null; sendHand(); } };
     cv.onpointerup = up;
     cv.onpointercancel = up;
     cv.onwheel = (e) => {
@@ -711,6 +754,13 @@ export function createPuzzle(ctx, table) {
         syncStatus(); loop();
       },
       imageReady() { if (!setup) renderAll(); syncStatus(); loop(); },
+      snapFx(i) {
+        if (setup || !data) return;
+        const pw = 1 / data.cols, ph = data.aspect / data.rows, c = i % data.cols, r = (i / data.cols) | 0;
+        const [sx, sy] = toScreen(c * pw + pw / 2, r * ph + ph / 2), t0 = performance.now();
+        for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; sparks.push({ x: sx, y: sy, vx: Math.cos(a) * 34, vy: Math.sin(a) * 26, t0, life: 520, c: k % 2 ? '#fcdf4b' : '#fff6d8' }); }
+        sfx.snap(); loop();
+      },
       celebrate() { shineAt = performance.now(); confetti(); sfx.badge(); syncStatus(); loop(); },
     };
     const tick = setInterval(() => { syncStatus(); loop(); }, 1200);
@@ -723,7 +773,7 @@ export function createPuzzle(ctx, table) {
       destroy() {
         clearInterval(tick); cancelAnimationFrame(raf); raf = 0;
         if (mine) drop();
-        offHands?.();
+        offHands?.(); offSetup?.();
         set(handRef, null).catch(() => {});
         onDisconnect(handRef).cancel();
         view = null;

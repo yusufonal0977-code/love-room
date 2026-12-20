@@ -35,8 +35,9 @@ export function createGames(ctx) {
     const frame = h('div', { class: 'gtfield ' + cls }, cv);
     stage.append(h('div', { class: 'gtwrap' }, cap, frame));
     const fit = () => {
-      const r = stage.getBoundingClientRect();
-      const k = Math.max(0.3, Math.min((r.width - 30) / W, (r.height - 34 - cap.offsetHeight) / H));
+      const r = stage.getBoundingClientRect(), fs = getComputedStyle(frame);
+      const px = (k) => parseFloat(fs[k]) || 0, ew = px('paddingLeft') + px('paddingRight') + px('borderLeftWidth') + px('borderRightWidth'), eh = px('paddingTop') + px('paddingBottom') + px('borderTopWidth') + px('borderBottomWidth');
+      const k = Math.max(0.3, Math.min((r.width - ew - 8) / W, (r.height - eh - 10 - (cap.offsetHeight ? cap.offsetHeight + 10 : 0)) / H));
       cv.style.width = Math.round(W * k) + 'px'; cv.style.height = Math.round(H * k) + 'px';
     };
     requestAnimationFrame(fit);

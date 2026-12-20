@@ -126,6 +126,9 @@ function phone(g, time) {
 
 /** En yeni en üstte. when: koşul sağlanıyorsa gösterilir. run(ctx): "Hemen dene". */
 const NEWS = [
+  { id: 'yapboz', title: 'Yapbozu gerçekten birlikte yapın',
+    was: 'Partnerinin elini yalnızca parça tutarken görüyordun.', now: 'Partnerinin eli masada hep görünür, taşıdığı parça elinde akar, yerleştirdiği parça sende de ışıkla oturur. Fotoğrafı ve parça sayısını birlikte seçersiniz.',
+    cta: 'Yapboza git', pic: (g, s) => room(g, 'hobi', s, [10, 52]), run: (c) => c.puzzle?.open() },
   { id: 'ortak', when: () => !!window.LoveRoomApp?.castStart, title: 'Siteleri gerçekten birlikte izleyin', // Android 2.2.4 ve sonrası
     was: 'TV\'de açılan site ikinizde ayrı ayrı açılıyordu.', now: 'Biriniz siteyi açıp ekranı paylaşır, diğeriniz aynı görüntüyü ve sesi canlı izler. Durdurma ve sarma ikinizde de çalışır.',
     cta: 'TV\'yi aç', pic: (g, s, l) => together(g, s, l), run: (c) => c.tv.open() },

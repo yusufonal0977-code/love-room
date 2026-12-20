@@ -15,7 +15,7 @@ const EVENTS = {
 };
 
 async function load() {
-  const [active, events, online, fb, rooms] = await Promise.all(['metrics/active', 'metrics/events', 'metrics/online', 'feedback', 'rooms'].map((p) => get(ref(db, p)).then((s) => s.val() || {})));
+  const [active, events, online, fb, rooms, play] = await Promise.all(['metrics/active', 'metrics/events', 'metrics/online', 'feedback', 'rooms', 'metrics/play'].map((p) => get(ref(db, p)).then((s) => s.val() || {})));
   const today = day(Date.now());
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, -i));
   const users = (d) => Object.keys(active[d] || {});
@@ -57,6 +57,7 @@ async function load() {
       <div class="kpi"><b>${pct(r7, b7)}</b><span>D7 geri dönüş (${r7}/${b7})</span></div>
       <div class="kpi"><b>${pct(joined, homes)}</b><span>30 gün: partner gelen ev (${joined}/${homes})</span></div>
     </div></section>
+    ${playSection(play)}
     <section><h2>Son 14 gün</h2><table>
       <tr><th>Olay</th>${days.map((d) => `<th>${d.slice(5)}</th>`).join('')}</tr>
       <tr><td><b>Aktif kullanıcı</b></td>${days.map((d) => `<td><b>${users(d).length}</b></td>`).join('')}</tr>
@@ -66,6 +67,36 @@ async function load() {
       ${fbList.map((x) => `<div class="fb"><span class="tag">${esc({ like: 'Sevdiği', bug: 'Sorun', idea: 'Fikir' }[x.kind] || x.kind)} · ${x.at ? new Date(x.at).toLocaleString('tr-TR') : ''} · ${esc(x.lang || '')}${x.app ? ' · Android' : ''} · ${esc(x.uid.slice(0, 6))}</span><p>${esc(x.text)}</p></div>`).join('') || '<p class="dim">Henüz görüş yok.</p>'}
     </section>`;
   $('out').hidden = false;
+}
+
+/** Google Play: tools/apps-script/play-verisi.gs günde iki kez Play Console raporlarından metrics/play'e yazar.
+ *  Google raporları 2-3 gün geriden gelir; en son dolu gün gösterilir. */
+function playSection(p) {
+  const all = Object.entries(p.days || {}).sort(([a], [b]) => (a < b ? -1 : 1));
+  if (!all.length) return `<section><h2>Google Play</h2><p class="dim">${p.at ? 'Play raporlarında henüz veri yok.' : 'Play verisi henüz gelmedi. Kurulum: tools/apps-script/play-verisi.gs.'}</p></section>`;
+  const last = (k) => { for (let i = all.length - 1; i >= 0; i--) if (all[i][1][k]) return [all[i][0], all[i][1][k]]; return ['', 0]; };
+  const sum = (k, n) => all.slice(-n).reduce((a, [, x]) => a + (x[k] || 0), 0);
+  const [aDay, act] = last('active'), [, tot] = last('total'), [, avg] = last('avg');
+  const rows = all.slice(-14).reverse();
+  const stars = (n) => `${n}/5 puan`;
+  const rv = (p.reviews || []).slice(0, 12);
+  return `<section><h2>Google Play</h2>
+    <p class="dim">Son güncelleme: ${p.at ? new Date(p.at).toLocaleString('tr-TR') : '–'} · Google verisi 2-3 gün geriden gelir (son dolu gün: ${esc(aDay || all[all.length - 1][0])})${p.errors?.length ? ' · Okunamayan: ' + esc(p.errors.join(', ')) : ''}</p>
+    <div class="kpis">
+      <div class="kpi"><b>${act}</b><span>etkin cihaz (uygulama yüklü)</span></div>
+      ${tot ? `<div class="kpi"><b>${tot}</b><span>toplam kullanıcı yüklemesi</span></div>` : `<div class="kpi"><b>${sum('in', all.length)}</b><span>yükleme (${all.length} gün)</span></div>`}
+      <div class="kpi"><b>${sum('in', 7)}</b><span>son 7 gün yükleme</span></div>
+      <div class="kpi"><b>${sum('out', 7)}</b><span>son 7 gün kaldırma</span></div>
+      <div class="kpi"><b>${sum('in', 30)}</b><span>son 30 gün yükleme</span></div>
+      <div class="kpi"><b>${avg ? avg.toFixed(2) : '–'}</b><span>ortalama puan</span></div>
+      <div class="kpi"><b>${sum('crash', 30)} / ${sum('anr', 30)}</b><span>30 gün çökme / donma</span></div>
+    </div>
+    <table><tr><th>Gün</th><th>Yükleme</th><th>Kaldırma</th><th>Güncelleme</th><th>Etkin cihaz</th><th>Puan</th><th>Çökme</th></tr>
+      ${rows.map(([d, x]) => `<tr><td>${esc(d.slice(5))}</td><td>${x.in || ''}</td><td>${x.out || ''}</td><td>${x.up || ''}</td><td>${x.active || ''}</td><td>${x.rate ? x.rate.toFixed(1) : ''}</td><td>${x.crash || x.anr ? `${x.crash || 0}/${x.anr || 0}` : ''}</td></tr>`).join('')}
+    </table>
+    <h3>Play yorumları (${(p.reviews || []).length})</h3>
+    ${rv.length ? rv.map((r) => `<div class="fb"><span class="tag">${stars(r.stars | 0)} · ${r.at ? new Date(r.at).toLocaleString('tr-TR') : ''} · ${esc(r.lang)} · ${esc(r.device)} · ${esc(r.ver)}${r.reply ? ' · yanıtlandı' : ''}</span><p>${esc([r.title, r.text].filter(Boolean).join(' — ')) || '<i class="dim">yazısız puan</i>'}</p></div>`).join('') : '<p class="dim">Yorum yok.</p>'}
+  </section>`;
 }
 
 async function start() {

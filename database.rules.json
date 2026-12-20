@@ -7,6 +7,14 @@
         ".write": "auth != null && auth.uid === $uid",
         "name": {
           ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "look": {
+          ".validate": "(newData.child('hat').val() !== 'santa' || newData.parent().child('inv/santaHat').exists()) && (newData.child('outfit').val() !== 'santa' || newData.parent().child('inv/santaSuit').exists())"
+        },
+        "inv": {
+          "$item": {
+            ".validate": "($item === 'santaHat' || $item === 'santaSuit') && (newData.val() === data.val() || (!data.exists() && newData.val() === now && ((now >= 1798106400000 && now < 1799409600000) || (now >= 1829642400000 && now < 1830945600000) || (now >= 1861264800000 && now < 1862568000000) || (now >= 1892800800000 && now < 1894104000000) || (now >= 1924336800000 && now < 1925640000000))))"
+          }
         }
       }
     },
