@@ -20,6 +20,11 @@
   .fb { border-bottom: 1px solid var(--line); padding: 10px 0; } .fb p { margin: 4px 0 0; white-space: pre-wrap; } .tag { font-size: 12px; color: var(--dim); }
   button { font: inherit; background: var(--sun); color: #1a1405; border: 0; border-radius: 10px; padding: 9px 16px; cursor: pointer; }
   .dim { color: var(--dim); }
+  nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 12px 0; margin-top: 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  nav button { flex: none; background: var(--card); color: var(--dim); border: 1px solid var(--line); }
+  nav button:hover { color: var(--ink); }
+  nav button[aria-selected="true"] { background: var(--sun); color: #1a1405; border-color: var(--sun); }
+  [hidden] { display: none !important; }
   h3 { font-size: 15px; margin: 18px 0 4px; } .kpis + table { margin-top: 14px; }
 </style>
 </head>
@@ -28,6 +33,7 @@
   <h1>Get Love Room · Yönetim</h1>
   <p class="dim" id="who">Yalnızca adminler. Admin, Firebase konsolunda <code>admins/&lt;uid&gt;: true</code> eklenerek olur.</p>
   <div id="gate"><button id="login">Google ile gir</button></div>
+  <nav id="tabs" role="tablist" aria-label="Bölümler" hidden></nav>
   <div id="out" hidden></div>
 </main>
 <script type="module" src="js/panel.js"></script>

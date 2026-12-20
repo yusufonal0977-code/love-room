@@ -43,12 +43,12 @@ async function load() {
   const fbList = Object.entries(fb).flatMap(([uid, items]) => Object.values(items || {}).map((x) => ({ ...x, uid }))).sort((a, b) => (b.at || 0) - (a.at || 0));
 
   $('out').innerHTML = `
-    <section><h2>Kuzey yıldızı</h2><div class="kpis">
+    <section data-tab="genel"><h2>Kuzey yıldızı</h2><div class="kpis">
       <div class="kpi"><b>${together}</b><span>son 7 günde en az 2 gün birlikte kullanan çift</span></div>
       <div class="kpi"><b>${pct(paired.length, roomList.length)}</b><span>partnerini getiren ev (${paired.length}/${roomList.length})</span></div>
       <div class="kpi"><b>${users(today).length}</b><span>günlük aktif kullanıcı</span></div>
     </div></section>
-    <section><h2>Özet</h2><div class="kpis">
+    <section data-tab="genel"><h2>Özet</h2><div class="kpis">
       <div class="kpi"><b>${onlineNow}</b><span>şu an çevrimiçi</span></div>
       <div class="kpi"><b>${users(today).length}</b><span>bugün aktif</span></div>
       <div class="kpi"><b>${uniq(7)}</b><span>son 7 gün tekil</span></div>
@@ -58,14 +58,15 @@ async function load() {
       <div class="kpi"><b>${pct(joined, homes)}</b><span>30 gün: partner gelen ev (${joined}/${homes})</span></div>
     </div></section>
     ${playSection(play)}
-    <section><h2>Son 14 gün</h2><table>
+    <section data-tab="olaylar"><h2>Son 14 gün</h2><table>
       <tr><th>Olay</th>${days.map((d) => `<th>${d.slice(5)}</th>`).join('')}</tr>
       <tr><td><b>Aktif kullanıcı</b></td>${days.map((d) => `<td><b>${users(d).length}</b></td>`).join('')}</tr>
       ${evNames.map((e) => `<tr><td>${esc(EVENTS[e] || e)}</td>${days.map((d) => `<td>${events[d]?.[e] || ''}</td>`).join('')}</tr>`).join('')}
     </table></section>
-    <section><h2>Görüşler (${fbList.length})</h2>
+    <section data-tab="gorusler"><h2>Görüşler (${fbList.length})</h2>
       ${fbList.map((x) => `<div class="fb"><span class="tag">${esc({ like: 'Sevdiği', bug: 'Sorun', idea: 'Fikir' }[x.kind] || x.kind)} · ${x.at ? new Date(x.at).toLocaleString('tr-TR') : ''} · ${esc(x.lang || '')}${x.app ? ' · Android' : ''} · ${esc(x.uid.slice(0, 6))}</span><p>${esc(x.text)}</p></div>`).join('') || '<p class="dim">Henüz görüş yok.</p>'}
     </section>`;
+  tabs([['genel', 'Genel'], ['play', 'Google Play'], ['olaylar', 'Olaylar'], ['gorusler', `Görüşler (${fbList.length})`]]);
   $('out').hidden = false;
 }
 
@@ -73,14 +74,14 @@ async function load() {
  *  Google raporları 2-3 gün geriden gelir; en son dolu gün gösterilir. */
 function playSection(p) {
   const all = Object.entries(p.days || {}).sort(([a], [b]) => (a < b ? -1 : 1));
-  if (!all.length) return `<section><h2>Google Play</h2><p class="dim">${p.at ? 'Play raporlarında henüz veri yok.' : 'Play verisi henüz gelmedi. Kurulum: tools/apps-script/play-verisi.gs.'}</p></section>`;
+  if (!all.length) return `<section data-tab="play"><h2>Google Play</h2><p class="dim">${p.at ? 'Play raporlarında henüz veri yok.' : 'Play verisi henüz gelmedi. Kurulum: tools/apps-script/play-verisi.gs.'}</p></section>`;
   const last = (k) => { for (let i = all.length - 1; i >= 0; i--) if (all[i][1][k]) return [all[i][0], all[i][1][k]]; return ['', 0]; };
   const sum = (k, n) => all.slice(-n).reduce((a, [, x]) => a + (x[k] || 0), 0);
   const [aDay, act] = last('active'), [, tot] = last('total'), [, avg] = last('avg');
   const rows = all.slice(-14).reverse();
   const stars = (n) => `${n}/5 puan`;
   const rv = (p.reviews || []).slice(0, 12);
-  return `<section><h2>Google Play</h2>
+  return `<section data-tab="play"><h2>Google Play</h2>
     <p class="dim">Son güncelleme: ${p.at ? new Date(p.at).toLocaleString('tr-TR') : '–'} · Google verisi 2-3 gün geriden gelir (son dolu gün: ${esc(aDay || all[all.length - 1][0])})${p.errors?.length ? ' · Okunamayan: ' + esc(p.errors.join(', ')) : ''}</p>
     <div class="kpis">
       <div class="kpi"><b>${act}</b><span>etkin cihaz (uygulama yüklü)</span></div>
@@ -97,6 +98,22 @@ function playSection(p) {
     <h3>Play yorumları (${(p.reviews || []).length})</h3>
     ${rv.length ? rv.map((r) => `<div class="fb"><span class="tag">${stars(r.stars | 0)} · ${r.at ? new Date(r.at).toLocaleString('tr-TR') : ''} · ${esc(r.lang)} · ${esc(r.device)} · ${esc(r.ver)}${r.reply ? ' · yanıtlandı' : ''}</span><p>${esc([r.title, r.text].filter(Boolean).join(' — ')) || '<i class="dim">yazısız puan</i>'}</p></div>`).join('') : '<p class="dim">Yorum yok.</p>'}
   </section>`;
+}
+
+/** Bölüm düğmeleri: her seferinde tek bölüm görünür; seçim adres çubuğunda (#play gibi) durur, yenileyince aynı bölüm açılır. */
+function tabs(list) {
+  const nav = $('tabs'), secs = [...$('out').querySelectorAll('section[data-tab]')];
+  const show = (id) => {
+    if (!list.some(([k]) => k === id)) id = list[0][0];
+    secs.forEach((x) => { x.hidden = x.dataset.tab !== id; });
+    nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+    if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
+  };
+  nav.innerHTML = list.map(([k, name]) => `<button role="tab" data-tab="${k}">${esc(name)}</button>`).join('');
+  nav.onclick = (e) => { const b = e.target.closest('button[data-tab]'); if (b) { show(b.dataset.tab); scrollTo(0, 0); } };
+  onhashchange = () => show(location.hash.slice(1));
+  nav.hidden = false;
+  show(location.hash.slice(1));
 }
 
 async function start() {
