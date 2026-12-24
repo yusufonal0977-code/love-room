@@ -26,4 +26,5 @@
   <string name="draw_empty">Tap to draw together</string>
   <string name="draw_go">Draw</string>
   <string name="save_failed">Could not save</string>
+  <string name="push_channel">Your partner and home</string>
 </resources>

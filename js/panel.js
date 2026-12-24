@@ -11,11 +11,11 @@ const EVENTS = {
   home_created: 'Ev kuruldu', partner_joined: 'Partner katıldı', invite_share: 'Davet paylaşıldı', invite_copy: 'Davet kopyalandı',
   movies: 'Film/video', songs: 'Şarkı', diary: 'Mektup/günlük', answers: 'Kavanoz cevabı', photos: 'Fotoğraf', meals: 'Yemek',
   wins: 'Oyun kazanıldı', decor: 'Dekor', hugs: 'Sarılma', kisses: 'Öpücük', shares: 'Paylaşım kartı', showcases: 'Vitrin',
-  weekly_badge: 'Haftalık rozet', feedback: 'Görüş', push_on: 'Bildirim açıldı', news_open: 'Yenilikler açıldı', news_try: 'Yenilikten denendi',
+  weekly_badge: 'Haftalık rozet', feedback: 'Görüş', push_on: 'Bildirim açıldı', news_open: 'Yenilikler açıldı', news_try: 'Yenilikten denendi', push_open: 'Bildirimden açıldı',
 };
 
 async function load() {
-  const [active, events, online, fb, rooms, play] = await Promise.all(['metrics/active', 'metrics/events', 'metrics/online', 'feedback', 'rooms', 'metrics/play'].map((p) => get(ref(db, p)).then((s) => s.val() || {})));
+  const [active, events, online, fb, rooms, play, pushSent, pushTok] = await Promise.all(['metrics/active', 'metrics/events', 'metrics/online', 'feedback', 'rooms', 'metrics/play', 'metrics/push', 'metrics/pushTokens'].map((p) => get(ref(db, p)).then((s) => s.val() || {})));
   const today = day(Date.now());
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, -i));
   const users = (d) => Object.keys(active[d] || {});
@@ -58,6 +58,7 @@ async function load() {
       <div class="kpi"><b>${pct(joined, homes)}</b><span>30 gün: partner gelen ev (${joined}/${homes})</span></div>
     </div></section>
     ${playSection(play)}
+    ${pushSection(pushSent, pushTok, events, days)}
     <section data-tab="olaylar"><h2>Son 14 gün</h2><table>
       <tr><th>Olay</th>${days.map((d) => `<th>${d.slice(5)}</th>`).join('')}</tr>
       <tr><td><b>Aktif kullanıcı</b></td>${days.map((d) => `<td><b>${users(d).length}</b></td>`).join('')}</tr>
@@ -66,8 +67,32 @@ async function load() {
     <section data-tab="gorusler"><h2>Görüşler (${fbList.length})</h2>
       ${fbList.map((x) => `<div class="fb"><span class="tag">${esc({ like: 'Sevdiği', bug: 'Sorun', idea: 'Fikir' }[x.kind] || x.kind)} · ${x.at ? new Date(x.at).toLocaleString('tr-TR') : ''} · ${esc(x.lang || '')}${x.app ? ' · Android' : ''} · ${esc(x.uid.slice(0, 6))}</span><p>${esc(x.text)}</p></div>`).join('') || '<p class="dim">Henüz görüş yok.</p>'}
     </section>`;
-  tabs([['genel', 'Genel'], ['play', 'Google Play'], ['olaylar', 'Olaylar'], ['gorusler', `Görüşler (${fbList.length})`]]);
+  tabs([['genel', 'Genel'], ['play', 'Google Play'], ['bildirim', 'Bildirimler'], ['olaylar', 'Olaylar'], ['gorusler', `Görüşler (${fbList.length})`]]);
   $('out').hidden = false;
+}
+
+/** Bildirimler: tools/apps-script/bildirim.gs gönderdikçe metrics/push/{gün}/{tür} sayar; dokunup açılanları site
+ *  metrics/events/{gün}/po_{tür} olarak sayar. metrics/pushTokens: bildirimi açık kişi ve cihaz sayısı (saatlik). */
+const PUSH_KINDS = { home: 'Partnerin evde', jar: 'Kavanoz cevabı', surprise: 'Sürpriz mektup', event: 'Etkinlik duyurusu', gift: 'Hediye hatırlatması', invite: 'Davet (1. gün)', reinvite: 'Davet (4. gün)' };
+function pushSection(sent, tok, events, days) {
+  const kinds = [...new Set([...Object.keys(PUSH_KINDS), ...Object.values(sent).flatMap((d) => Object.keys(d || {}))])];
+  const s = (d, k) => sent[d]?.[k] || 0, o = (d, k) => events[d]?.[`po_${k}`] || 0;
+  const tot = (f, n) => days.slice(0, n).reduce((a, d) => a + kinds.reduce((b, k) => b + f(d, k), 0), 0);
+  const s7 = tot(s, 7), o7 = tot(o, 7);
+  const row = (k) => `<tr><td>${esc(PUSH_KINDS[k] || k)}</td>${days.map((d) => `<td>${s(d, k) ? `${s(d, k)}${o(d, k) ? ` / ${o(d, k)}` : ''}` : ''}</td>`).join('')}</tr>`;
+  return `<section data-tab="bildirim"><h2>Bildirimler</h2>
+    <p class="dim">Otomatik gönderilir (tools/apps-script/bildirim.gs). Kişi başına günde en fazla 1, haftada 4; gece 22-09 arası ve uygulamadayken gönderilmez.${tok.at ? ` Cihaz sayısı: ${new Date(tok.at).toLocaleString('tr-TR')}` : ''}</p>
+    <div class="kpis">
+      <div class="kpi"><b>${tok.users ?? '–'}</b><span>bildirimi açık kişi</span></div>
+      <div class="kpi"><b>${tok.android ?? '–'} / ${tok.web ?? '–'}</b><span>cihaz: uygulama / tarayıcı</span></div>
+      <div class="kpi"><b>${s7}</b><span>son 7 gün gönderilen</span></div>
+      <div class="kpi"><b>${o7}</b><span>son 7 gün dokunulup açılan</span></div>
+      <div class="kpi"><b>${pct(o7, s7)}</b><span>açılma oranı (7 gün)</span></div>
+      <div class="kpi"><b>${tot(s, 14)}</b><span>son 14 gün gönderilen</span></div>
+    </div>
+    <h3>Son 14 gün (gönderilen / açılan)</h3>
+    <table><tr><th>Tür</th>${days.map((d) => `<th>${d.slice(5)}</th>`).join('')}</tr>${kinds.map(row).join('')}</table>
+  </section>`;
 }
 
 /** Google Play: tools/apps-script/play-verisi.gs günde iki kez Play Console raporlarından metrics/play'e yazar.

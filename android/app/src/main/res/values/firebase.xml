@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Firebase ayarları (google-services eklentisi yerine elle; FirebaseInitProvider bunlarla başlar). Hepsi herkese açık bilgidir:
+     uygulama kimliği Firebase konsolunda "Get Love Room Android", anahtar sitedeki web anahtarıyla aynı. Yalnızca bildirim (FCM) için. -->
+<resources>
+  <string name="google_app_id" translatable="false">1:659700018210:android:012f2da27312f79265ee7b</string>
+  <string name="gcm_defaultSenderId" translatable="false">659700018210</string>
+  <string name="google_api_key" translatable="false">AIzaSyCrFiwx-bcYCBKXWHYoK0EQvnmxr3teUdU</string>
+  <string name="project_id" translatable="false">love-room-aaf7e</string>
+  <string name="firebase_database_url" translatable="false">https://love-room-aaf7e-default-rtdb.europe-west1.firebasedatabase.app</string>
+</resources>

@@ -38,7 +38,7 @@ import { createGoals } from './features/goals.js';
 import { createNewYear, clock, testZone } from './features/newyear.js';
 import { createGift, edition, ITEMS } from './features/gift.js';
 import { burst, sfx, sfxOn, toggleSfx } from './features/juice.js';
-import { createPush, pushConfigured } from './features/push.js';
+import { createPush, pushConfigured, countPushOpen } from './features/push.js';
 import { DONATE_URL } from './config.js';
 import { createWaiting } from './features/waiting.js';
 import { deleteAccountData } from './features/account.js';
@@ -463,7 +463,7 @@ async function enterWorld(rid, fresh = false) {
   const share = createShare(ctx);
   const showcase = createShowcase(ctx);
   // Haftalık hedef, görüş formu, bildirimler (K38, K39, K24). Her live.stat hem haftalık hedefe hem olay sayacına (K12) yazılır.
-  goals = createGoals(ctx); push = createPush(ctx);
+  goals = createGoals(ctx); push = createPush(ctx); ctx.push = push; countPushOpen();
   Object.assign(ctx, { goals, push });
   const rawStat = live.stat;
   live.stat = (key, n) => { goals.did(key); track(key); return rawStat(key, n); };

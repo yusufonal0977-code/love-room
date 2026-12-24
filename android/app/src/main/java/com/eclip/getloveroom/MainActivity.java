@@ -161,7 +161,8 @@ public class MainActivity extends Activity {
         + "canPinWidget:function(){return !!st.canPin},pinWidget:function(k){p('pinWidget',[k]);return !!st.canPin},"
         + "version:function(){return st.version},saveImage:function(d,n){p('saveImage',[String(d),n]);return true},"
         + "shareImage:function(d,t,n){p('shareImage',[String(d),t,n]);return true},review:function(){p('review',[])},"
-        + "castStart:function(){p('castStart',[])},castStop:function(){p('castStop',[])},siteVideo:function(c){p('siteVideo',[String(c)])},siteOpen:function(u){p('siteOpen',[String(u)])},siteMove:function(x,y,w,h,v){p('siteMove',[+x,+y,+w,+h,!!v])},siteClose:function(){p('siteClose',[])}};})();";
+        + "castStart:function(){p('castStart',[])},castStop:function(){p('castStop',[])},siteVideo:function(c){p('siteVideo',[String(c)])},siteOpen:function(u){p('siteOpen',[String(u)])},siteMove:function(x,y,w,h,v){p('siteMove',[+x,+y,+w,+h,!!v])},siteClose:function(){p('siteClose',[])},"
+        + "pushState:function(){return st.push},pushAsk:function(){p('pushAsk',[])},pushToken:function(){p('pushToken',[])},pushSettings:function(){p('pushSettings',[])}};})();";
     shim = WebViewCompat.addDocumentStartJavaScript(web, js, ORIGINS);
   }
 
@@ -330,7 +331,10 @@ public class MainActivity extends Activity {
     return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
   }
+  /** Köprünün yanıtı sayfaya (bildirim jetonu gibi). */
+  void evalJs(String js) { if (web != null) web.evaluateJavascript(js, null); }
   @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+    if (code == 9) { bridge.pushToken(); return; }
     if (code == 7 && pendingPerm != null) {
       boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
       boolean cam = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;

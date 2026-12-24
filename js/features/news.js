@@ -126,6 +126,9 @@ function phone(g, time) {
 
 /** En yeni en üstte. when: koşul sağlanıyorsa gösterilir. run(ctx): "Hemen dene". */
 const NEWS = [
+  { id: 'bildirim', when: () => typeof window.LoveRoomApp?.pushAsk === 'function', title: 'Telefonuna haber gelir', // Android 2.3.0 ve sonrası
+    was: 'Uygulama kapalıyken partnerinin eve geldiğini bilemiyordun.', now: 'Partnerin eve geldiğinde, sana mektup bıraktığında ya da evde bir etkinlik başladığında telefonuna bildirim gelir. Günde en fazla bir tane, gece hiç.',
+    cta: 'Bildirimleri aç', pic: (g, s) => phone(g, s), run: (c) => c.push?.open() },
   { id: 'yapboz', title: 'Yapbozu gerçekten birlikte yapın',
     was: 'Partnerinin elini yalnızca parça tutarken görüyordun.', now: 'Partnerinin eli masada hep görünür, taşıdığı parça elinde akar, yerleştirdiği parça sende de ışıkla oturur. Fotoğrafı ve parça sayısını birlikte seçersiniz.',
     cta: 'Yapboza git', pic: (g, s) => room(g, 'hobi', s, [10, 52]), run: (c) => c.puzzle?.open() },

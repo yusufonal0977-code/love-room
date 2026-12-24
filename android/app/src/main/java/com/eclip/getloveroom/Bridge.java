@@ -133,6 +133,44 @@ public class Bridge {
     } catch (Exception e) { return false; }
   }
 
+  // ---------- Bildirimler (PushService, tools/apps-script/bildirim.gs) ----------
+  /** "granted" | "default" (hiç sorulmadı) | "denied" (kapalı; yalnızca ayarlardan açılır). */
+  @JavascriptInterface public String pushState() {
+    boolean on = androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+    if (Build.VERSION.SDK_INT >= 33) on = on && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if (on) return "granted";
+    return Build.VERSION.SDK_INT >= 33 && !prefs(ctx).getBoolean("pushAsked", false) ? "default" : "denied";
+  }
+  /** İzin ister (Android 13+, bir kez); sonuç ve jeton window.__lrPush(jeton, durum) ile döner. */
+  @JavascriptInterface public void pushAsk() {
+    if ("default".equals(pushState())) {
+      prefs(ctx).edit().putBoolean("pushAsked", true).apply();
+      ui((m) -> m.requestPermissions(new String[]{ android.Manifest.permission.POST_NOTIFICATIONS }, 9));
+    } else pushToken();
+  }
+  /** Bildirim jetonu (izin yoksa boş); sonuç window.__lrPush(jeton, durum) ile döner. */
+  @JavascriptInterface public void pushToken() {
+    String st = pushState();
+    if (!"granted".equals(st)) { reply("", st); return; }
+    try {
+      com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener((t) -> {
+        String tok = t.isSuccessful() && t.getResult() != null ? t.getResult() : prefs(ctx).getString("fcm", "");
+        if (t.isSuccessful() && t.getResult() != null) prefs(ctx).edit().putString("fcm", tok).apply();
+        reply(tok, pushState());
+      });
+    } catch (Exception e) { reply("", "error"); }
+  }
+  /** Telefonun bu uygulamaya ait bildirim ayarları (izin kalıcı olarak kapatıldıysa tek yol). */
+  @JavascriptInterface public void pushSettings() {
+    Intent i = Build.VERSION.SDK_INT >= 26
+        ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.getPackageName())
+        : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.getPackageName()));
+    try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
+  }
+  private void reply(String tok, String state) {
+    ui((m) -> m.evalJs("window.__lrPush && window.__lrPush(" + JSONObject.quote(tok) + "," + JSONObject.quote(state) + ")"));
+  }
+
   /** Google girişinden dönen kod, uygulamanın az önce ürettiğiyle aynı mı (15 dk geçerli, bir kez kullanılır). */
   static boolean checkLoginState(Context c, String s) {
     SharedPreferences p = prefs(c);
@@ -171,6 +209,9 @@ public class Bridge {
         case "siteClose": ui(MainActivity::siteClose); break;
         case "castStart": ui(MainActivity::castStart); break;
         case "castStop": ui(MainActivity::castStop); break;
+        case "pushAsk": pushAsk(); break;
+        case "pushToken": pushToken(); break;
+        case "pushSettings": pushSettings(); break;
         case "siteVideo": { String c = a.optString(0); ui((m) -> m.siteVideo(c)); break; }
         default: break;
       }
@@ -180,7 +221,7 @@ public class Bridge {
   /** Sayfa başlarken konan aracı betiğin bildiği durum (sürüm, ekran yönü, widget eklenebilir mi). */
   String stateJson() {
     try {
-      return new JSONObject().put("version", BuildConfig.VERSION_NAME).put("orientation", orientation()).put("canPin", canPinWidget()).toString();
+      return new JSONObject().put("version", BuildConfig.VERSION_NAME).put("orientation", orientation()).put("canPin", canPinWidget()).put("push", pushState()).toString();
     } catch (Exception e) { return "{}"; }
   }
 
