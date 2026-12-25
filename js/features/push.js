@@ -11,6 +11,7 @@ import { t, lang } from '../i18n.js';
 import { app } from '../fb.js';
 import { VAPID_KEY, PUSH_URL } from '../config.js';
 import { track } from './metrics.js';
+import { PLAY_MARKET } from './app.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js';
 const KEY = 'lr.pushKey', ASKED = 'lr.pushAsked';
@@ -90,6 +91,7 @@ export function createPush(ctx) {
     const b = openSheet({ title: 'Bildirimler', iconName: 'bell' });
     if (!pushSupported()) {
       b.append(h('p', {}, t(window.LoveRoomApp ? 'Bildirimler için uygulamayı Google Play\'den güncelle.' : 'Bu tarayıcı bildirimleri desteklemiyor. iPhone\'da önce siteyi Ana Ekrana ekle, sonra buradan aç.')));
+      if (window.LoveRoomApp) b.append(h('button', { class: 'primary', onclick: () => { location.href = PLAY_MARKET; } }, t('Google Play\'de güncelle')));
       return;
     }
     const blocked = inApp() && window.LoveRoomApp.pushState() === 'denied';

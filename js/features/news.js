@@ -12,6 +12,8 @@ import { R, OUT, PANTS, SHIRT, bodyOf, characterSprites } from '../art.js';
 import { PARQUETS } from '../salon-pix.js';
 import { XMAS_PROPS } from '../xmas.js';
 import { track } from './metrics.js';
+import { PLAY_MARKET } from './app.js';
+import { appVersion, updateId } from './appver.js';
 
 // ---------- Planlı etkinlikler ----------
 // Her etkinlik iki kart üretir: başlamadan 2 hafta önce "geliyor" (tarihleriyle), başlayınca "başladı". Kimlikte yıl olduğundan her yıl yeniden çıkar.
@@ -160,8 +162,16 @@ const NEWS = [
     cta: 'Hobi köşesine git', pic: (g, s) => room(g, 'hobi', s, [10, 52]), run: (c) => c.game.goto('hobi', 124, 124) },
 ];
 
+/** Eski Android sürümündekilere "Google Play'den güncelle" kartı (ne zaman çıkacağı appver.js'de). Yeni sürümde metni o sürümün getirdiğine göre değiştir. */
+export function updateCards(today = new Date()) {
+  const id = updateId(appVersion(), today);
+  return id ? [{ id, head: t('Güncelleme var'), title: 'Uygulamanın yeni sürümü çıktı',
+    was: 'Telefonundaki Love Room uygulaması eski sürümde.', now: 'Google Play\'den güncellersen partnerin eve geldiğinde ya da sana mektup bıraktığında telefonuna bildirim gelir. Güncelleme bir dakika sürer, evin ve eşyaların olduğu gibi kalır.',
+    cta: 'Google Play\'de güncelle', pic: (g, s) => phone(g, s), run: () => { track('app_update'); location.href = PLAY_MARKET; } }] : [];
+}
+
 export function createNews(ctx, { profile, save }) {
-  const active = () => [...eventCards(), ...NEWS.filter((n) => !n.when || n.when())];
+  const active = () => [...updateCards(), ...eventCards(), ...NEWS.filter((n) => !n.when || n.when())];
   const mark = (ids) => {
     const add = ids.filter((id) => !profile.news?.[id]);
     if (!add.length) return;

@@ -11,7 +11,7 @@ const EVENTS = {
   home_created: 'Ev kuruldu', partner_joined: 'Partner katıldı', invite_share: 'Davet paylaşıldı', invite_copy: 'Davet kopyalandı',
   movies: 'Film/video', songs: 'Şarkı', diary: 'Mektup/günlük', answers: 'Kavanoz cevabı', photos: 'Fotoğraf', meals: 'Yemek',
   wins: 'Oyun kazanıldı', decor: 'Dekor', hugs: 'Sarılma', kisses: 'Öpücük', shares: 'Paylaşım kartı', showcases: 'Vitrin',
-  weekly_badge: 'Haftalık rozet', feedback: 'Görüş', push_on: 'Bildirim açıldı', news_open: 'Yenilikler açıldı', news_try: 'Yenilikten denendi', push_open: 'Bildirimden açıldı',
+  weekly_badge: 'Haftalık rozet', feedback: 'Görüş', push_on: 'Bildirim açıldı', news_open: 'Yenilikler açıldı', news_try: 'Yenilikten denendi', push_open: 'Bildirimden açıldı', app_update: 'Play güncellemesine gitti',
 };
 
 async function load() {
